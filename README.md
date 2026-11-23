@@ -149,32 +149,57 @@ lib/
 포스터는 `poster_path` 가 파일 경로만 내려오므로
 `https://image.tmdb.org/t/p/w500` + `poster_path` 로 조합합니다. (`TmdbPosterImage`)
 
-## 사용하는 MovieLog 백엔드 API (v6 가입 + v7 인증·평점)
+## 사용하는 MovieLog 백엔드 API (v8)
 
-baseUrl 은 `https://workbook.devnoco.com` 입니다. 8주차에 인증과 평점 쓰기를 `v7` 로
-올렸습니다. 회원가입과 중복 확인은 v6 계약 그대로 둡니다. (이미 프론트와 끝난 계약입니다)
+baseUrl 은 `https://workbook.devnoco.com` 입니다. 9주차에 **모든 경로를 `v8` 로** 올리고
+즐겨찾기 API 를 더했습니다. 가입·중복 확인까지 포함해 계약 내용은 그대로고 경로만
+바뀌었습니다. (v8 Swagger 로 확인했습니다)
 
 ### 공개 API — Token 을 보내지 않습니다
 
 | 용도 | Method | URL | 성공 응답 |
 | --- | --- | --- | --- |
-| 닉네임 중복 확인 | GET | `/v6/members/nickname/{nickname}` | 200 + `{"available": true}` |
-| 이메일 중복 확인 | GET | `/v6/members/email/{email}` | 200 + `{"available": true}` |
-| 회원가입 | POST | `/v6/members` | 201 + 공통 응답(`result` = 회원 정보) |
-| 로그인 | POST | `/v7/auth/login` | 200 + 공통 응답(`result` = nickname, accessToken) |
-| 유저별 평점 조회 | GET | `/v7/members/{memberId}/ratings` | 200 + 평점 배열 (없으면 `[]`) |
+| 닉네임 중복 확인 | GET | `/v8/members/nickname/{nickname}` | 200 + `{"available": true}` |
+| 이메일 중복 확인 | GET | `/v8/members/email/{email}` | 200 + `{"available": true}` |
+| 회원가입 | POST | `/v8/members` | 201 + 공통 응답(`result` = 회원 정보) |
+| 로그인 | POST | `/v8/auth/login` | 200 + 공통 응답(`result` = nickname, accessToken) |
+| 유저별 평점 조회 | GET | `/v8/members/{memberId}/ratings` | 200 + 평점 배열 (없으면 `[]`) |
 
 ### 보호 API — `Authorization: Bearer {accessToken}` 이 필요합니다
 
 | 용도 | Method | URL | 성공 응답 |
 | --- | --- | --- | --- |
-| 내 정보 조회 | GET | `/v7/members/me` | 200 + 공통 응답(`result` = 이메일·닉네임·가입일) |
-| 내 정보 수정 | PATCH | `/v7/members/me` | 200 + 공통 응답(`result` = 수정된 내 정보) |
-| 평점 등록 | POST | `/v7/ratings` | 201 + 공통 응답(`result` = **Rating 객체**) |
-| 평점 수정 | PATCH | `/v7/ratings/{ratingId}` | 200 + 공통 응답(`result` = Rating 객체) |
-| 평점 삭제 | DELETE | `/v7/ratings/{ratingId}` | **200** + `result: null` |
+| 내 정보 조회 | GET | `/v8/members/me` | 200 + 공통 응답(`result` = 이메일·닉네임·가입일) |
+| 내 정보 수정 | PATCH | `/v8/members/me` | 200 + 공통 응답(`result` = 수정된 내 정보) |
+| 평점 등록 | POST | `/v8/ratings` | 201 + 공통 응답(`result` = **Rating 객체**) |
+| 평점 수정 | PATCH | `/v8/ratings/{ratingId}` | 200 + 공통 응답(`result` = Rating 객체) |
+| 평점 삭제 | DELETE | `/v8/ratings/{ratingId}` | **200** + `result: null` |
+| **즐겨찾기 등록** | POST | `/v8/favorites` | 201 + 공통 응답(`result` = Favorite 객체) |
+| **내 즐겨찾기 목록** | GET | `/v8/favorites` | 200 + 공통 응답(`result` = 배열, 없으면 `[]`) |
+| **즐겨찾기 여부** | GET | `/v8/favorites/{movieId}` | 200 + 공통 응답(`result` = `{isFavorite}`) |
+| **즐겨찾기 해제** | DELETE | `/v8/favorites/{movieId}` | **200** + `result: null` |
 
-### v6 → v7 로 무엇이 바뀌었나
+즐겨찾기 경로의 `{movieId}` 는 favoriteId 가 **아니라 TMDB 영화 id** 입니다. 상세 화면이
+들고 있는 값이 그것이기 때문입니다. 이 API 들에는 page 파라미터가 없습니다.
+페이지네이션은 TMDB Discover/Search 쪽 이야기입니다.
+
+### v7 → v8 은 경로만 바뀌었습니다
+
+8주차에 연동한 API 는 v8 에서도 계약이 같아서 경로의 `/v7` 을 `/v8` 로 바꾸는 것이
+전부였습니다. 대신 `AuthInterceptor` 의 보호 경로 판정에 **Method 가 들어왔습니다.**
+즐겨찾기는 같은 경로라도 Method 에 따라 명세에 없는 요청이 있기 때문입니다.
+
+```dart
+final favorites =
+    (path == '/v8/favorites' && (method == 'GET' || method == 'POST')) ||
+        (_favoriteItem.hasMatch(path) &&      // ^/v8/favorites/[1-9]\d*$
+            (method == 'GET' || method == 'DELETE'));
+```
+
+`{movieId}` 자리를 양의 정수로 제한한 이유는, `/v8/favorites/latest` 같은 오타가 보호
+경로로 오인돼 Token 이 실려 나가지 않게 하기 위해서입니다.
+
+### v6 → v7 로 무엇이 바뀌었나 (8주차 기록)
 
 URL 수정만이 아닙니다. Authorization Header, 성공 status, result 타입, 오류 code 가
 **함께** 바뀝니다. 하나만 고치면 "성공한 삭제가 실패로 보이는" 상태가 됩니다.
@@ -299,6 +324,96 @@ AuthStatus.signedIn                                  => (atStart || atPublic) ? 
 기준은 "노출됐을 때 무슨 일이 벌어지는가" 입니다. `shared_preferences` 는 값을 평문으로
 저장하며, 패키지 공식 문서도 중요한 데이터 저장 용도로는 쓰지 말라고 안내합니다.
 
+## 즐겨찾기 — 사용자별 데이터를 다루는 규칙 (9주차)
+
+### 한 화면이 서버 두 곳을 씁니다
+
+즐겨찾기 응답에는 `favoriteId`, `movieId`, `createdAt` 뿐이고 **제목과 포스터가 없습니다.**
+그래서 내 즐겨찾기 화면은 MovieLog 에서 목록을 받고, 그 `movieId` 로 TMDB 를 한 번 더
+조회해 둘을 합칩니다.
+
+실패도 두 종류로 나눕니다.
+
+| 무엇이 실패했나 | 화면 |
+| --- | --- |
+| 즐겨찾기 목록 조회(MovieLog) | 보여줄 게 없다 → 오류 화면 + 다시 시도 |
+| 영화 한 건의 TMDB 정보 | **그 카드만** `영화 #550` placeholder + 정보 재조회 |
+
+둘을 같은 실패로 묶으면, TMDB 에서 영화 하나가 사라졌다는 이유로 즐겨찾기 전체가 빈
+화면이 됩니다.
+
+보충 조회는 `mapBounded(values, 5, ...)` 로 **동시에 5개까지만** 보냅니다. 즐겨찾기가
+50건이면 `Future.wait` 는 요청 50개를 한 번에 쏘아 429 를 부르고, 하나씩 보내면 50번을
+기다립니다. 결과는 입력 순서대로 돌려주므로 목록 정렬이 뒤섞이지 않습니다.
+
+### 세션을 계정까지 묶어서 봅니다 — SessionGuard
+
+8주차의 `AuthViewModel.sessionVersion` 은 "인증 상태가 몇 번째인가" 만 압니다. 즐겨찾기는
+**누구의 것인가**까지 맞아야 화면에 반영할 수 있습니다. 그래서 세션 번호와 계정(email)을
+함께 들고 판정하는 `SessionGuard` 를 두었습니다.
+
+```dart
+bool isCurrent(int generation, String accountId) =>
+    _generation == generation && _accountId == accountId;
+```
+
+`AuthSessionBridge` 가 `AuthViewModel` 의 변화를 Guard 에 전달합니다. **AuthViewModel 을
+대체하지 않습니다.** 인증 상태의 기준은 그대로 8주차 ViewModel 이고, Bridge 는 연결만
+합니다. 계정 식별자로는 서버가 확인해 준 `GET /v8/members/me` 의 email 을 씁니다.
+memberId 를 JWT 에서 추측하지 않습니다.
+
+Route 는 `ValueKey('$email:$generation')` 로 ViewModel 을 묶습니다. 계정이 바뀌거나 같은
+계정으로 다시 로그인하면 **새 ViewModel** 이 만들어져, 이전 계정의 목록이 화면에 남지
+않습니다.
+
+### 서버 성공을 확인한 뒤에 북마크를 바꿉니다
+
+누르자마자 아이콘을 바꾸는 방식(optimistic update)은 쓰지 않았습니다. 빨라 보이지만
+요청이 실패했을 때 되돌리는 사이 사용자는 이미 "등록됐다" 고 믿습니다.
+
+409(`FAVORITE409_1`)·404(`FAVORITE404_1`)는 **요청이 틀렸다는 뜻이 아니라 화면이 서버와
+어긋났다는 신호**입니다. 그래서 같은 요청을 다시 보내지 않고 `GET /v8/favorites/{movieId}`
+로 현재 여부를 물어 화면을 서버 쪽으로 맞춥니다. 이전 POST 가 timeout 으로 응답만 못 받고
+서버에는 저장됐을 수 있기 때문입니다.
+
+## 페이지네이션과 검색 (9주차)
+
+### 최대 30개 수집 → 더 보기
+
+5주차의 `fetchUpToLimit` 은 Discover 를 여러 번 불러 30개를 **미리** 모았습니다. 9주차에는
+`PagedMoviesViewModel` 이 첫 page 만 받고, "더 보기" 를 누를 때마다 한 page 씩 붙입니다.
+
+| 상태값 | 역할 |
+| --- | --- |
+| `phase` | idle / loading / ready / empty / error (`LoadPhase`) |
+| `nextPage` | **다음에 요청할** page. 성공했을 때만 올린다 |
+| `totalPages` | 서버 `total_pages` 와 TMDB 상한 500 중 작은 값 |
+| `isLoadingMore` | 다음 page 요청 중. 이때 기존 목록은 지우지 않는다 |
+| `loadMoreError` | 하단에만 보여줄 오류. 목록은 그대로 둔다 |
+
+요청을 보내기 **전에** `nextPage` 를 올리면 실패한 번호가 그대로 넘어가 한 page 가 빠진 채
+다음 page 가 붙습니다. 그래서 성공한 응답을 반영할 때만 `page + 1` 로 올리고, 실패하면
+같은 page 를 다시 요청합니다.
+
+TMDB 는 page 가 바뀌어도 같은 영화를 다시 내려줄 수 있어서, 붙이기 전에 이미 가진 id 를
+Set 으로 걸러냅니다.
+
+### 목록과 검색이 같은 클래스를 씁니다
+
+영화 목록과 검색 화면은 `PagedMoviesViewModel` 을 **서로 다른 인스턴스로** 씁니다. 둘의
+차이는 조건 하나뿐입니다. 검색어가 있으면 Search API, 없으면 Discover API 입니다. 한
+인스턴스를 공유하면 검색 결과가 영화 탭에도 남습니다.
+
+`MovieListViewModel` 은 9주차에 역할이 좁아졌습니다. 영화 page 조회는 위 ViewModel 이
+맡고, 이쪽은 **장르**(목록·선택·기기 저장)와 화면 상태 변환만 맡습니다.
+
+### 조건이 바뀌면 이전 응답을 버립니다
+
+장르 변경·검색어 제출·새로고침은 모두 `loadInitial()` 로 들어와 목록·page·추가 로딩
+상태·오류를 **전부** 초기화합니다. 하나라도 남기면 이전 조건의 하단 spinner 나 오류
+문구가 새 목록에 붙어 있습니다. 그리고 요청마다 `generation` 을 올려, 늦게 도착한 이전
+조건의 응답은 버립니다.
+
 ## 알려진 계약 한계 — 내 평점 전체 복원
 
 v7 에는 **Token 기반 '내 평점 전체 GET' 이 없습니다.** 공개 유저별 평점 조회는
@@ -376,6 +491,22 @@ API 로 하므로 동작이 같습니다.
   같은 `movieId` 는 한 번만 조회해 캐시하고, 404(없는 영화)는 null 로 캐시하지만
   일시적인 네트워크 실패는 캐시하지 않아 다음 로딩에서 다시 시도합니다.
 
+- **영화 상세 즐겨찾기 (9주차)** — 제목 오른쪽의 북마크. 화면이 열릴 때 서버에 여부를
+  한 번 묻고(`initState` 의 postFrameCallback), 요청 중에는 **북마크 자리에만**
+  인디케이터를 둡니다. 화면 전체를 덮으면 평점 남기기까지 막힙니다. 여부를 모르는
+  상태(첫 조회 실패)에서는 버튼을 누를 수 없고 "여부 다시 확인" 만 보여줍니다.
+- **내 즐겨찾기 (9주차)** — 마이페이지 "내가 등록한 평점" 아래 행. 상세로 갔다가
+  **돌아올 때마다 다시 조회**합니다. 거기서 해제했을 수 있는데, 무엇을 했는지 이 화면이
+  추측하지 않기 위해 서버에 다시 묻습니다. 당겨서 새로고침도 같은 경로입니다.
+- **영화 목록 더 보기 (9주차)** — Grid 와 footer 가 **한 스크롤** 안에 있습니다. 화면
+  아래에 고정하면 카드가 그 뒤로 숨습니다. footer 는 더 보기 / 다시 시도 / "더 이상
+  불러올 영화가 없어요." 세 가지가 같은 자리를 씁니다.
+- **영화 검색 (9주차)** — 아직 검색하지 않은 상태(idle)와 결과가 없는 상태(empty)를
+  구분합니다. 빈 검색어는 서버로 보내지 않습니다. TMDB 는 `query` 가 비면 422 를
+  돌려주는데, 그 422 를 "검색 실패" 로 보여주면 사용자는 서버 탓이라고 오해합니다.
+- **내 즐겨찾기·검색 화면의 경계 (9주차)** — 둘 다 `rootNavigatorKey` 위에 push 해
+  하단 NavigationBar 를 덮습니다. AppBar 는 가운데 제목 + 왼쪽 뒤로가기입니다.
+
 ## 공용 버튼의 상태와 너비
 
 `MovieLogButton` 하나가 기본 · 통신 중 · 비활성 세 상태를 모두 표현합니다.
@@ -398,16 +529,24 @@ double.infinity → 부모가 허용하는 최대 너비 (넓은 자리: Form �
 입력창 옆에 둘 때는 `MovieLogTextFormField.inputHeight` 를 높이로 넘겨 입력창과
 같은 높이를 씁니다. 오류 문구가 붙어 입력창이 길어져도 버튼은 첫 줄 높이에 머뭅니다.
 
-## 검증 (2026-11-16)
+## 검증 (2026-11-23)
 
 ```
 flutter analyze              → No issues found!
-flutter test                 → All tests passed! (228개, live 2건 skip)
+flutter test                 → All tests passed! (275개, live 2건 skip)
 flutter test test/movie_log_live_test.dart --tags live --run-skipped
-                             → All tests passed! (21개, 실제 MovieLog v6 가입 + v7 인증·평점)
+                             → All tests passed! (30개, 실제 MovieLog v8 가입·인증·평점·즐겨찾기)
 ```
 
-8주차에 새로 추가한 테스트 파일은 넷입니다.
+9주차에 새로 추가한 테스트 파일은 셋입니다.
+
+| 파일 | 고정하는 규칙 |
+| --- | --- |
+| `session_guard_test.dart` | 같은 계정으로 다시 로그인해도 새 세션이다 / 세션 번호가 같아도 계정이 다르면 남의 응답이다 / 닉네임 변경으로는 세션을 다시 시작하지 않는다 |
+| `favorites_test.dart` | 여부를 모르면 토글하지 않는다 / 서버 성공 뒤에 아이콘이 바뀐다 / 409·404 면 POST·DELETE 를 반복하지 않고 서버 여부로 맞춘다 / 영화 한 건의 실패가 목록 전체를 비우지 않는다 / `mapBounded` 가 순서와 동시 실행 수를 지킨다 |
+| `search_favorites_screen_test.dart` | 빈 검색어를 서버로 보내지 않는다 / 검색어를 바꾸면 이전 결과를 비운다 / debounce 가 마지막 검색어만 보낸다 / 상세에서 해제하고 돌아오면 목록이 갱신된다 |
+
+8주차에 추가한 테스트 파일은 넷입니다.
 
 | 파일 | 고정하는 규칙 |
 | --- | --- |
@@ -507,6 +646,41 @@ flutter test test/movie_log_live_test.dart --tags live --run-skipped
 PATCH 가 전체 교체라는 것도 실제 서버로 확인했습니다. `comment` 를 생략해 보내면
 응답의 `comment` 가 `null` 로 돌아옵니다. 그래서 수정 Dialog 는 열 때 기존 score·comment
 두 값을 모두 채워 두고 항상 함께 보냅니다.
+
+### 실제 MovieLog 백엔드 v8 즐겨찾기 호출 결과 (9주차)
+
+`test/movie_log_live_test.dart` 의 9주차 구간입니다. 실행마다 새 학습용 계정을 만들고,
+등록한 즐겨찾기는 같은 실행 안에서 해제합니다. (2026-11-23 실행, 영화는 TMDB 603)
+
+```
+[MovieLog(auth) 요청] GET .../v8/favorites
+[응답] {isSuccess: true, code: COMMON200, message: 내 즐겨찾기 목록을 조회했습니다.,
+        result: []}                       ← 빈 배열은 실패가 아니다
+
+[MovieLog(auth) 요청] GET .../v8/favorites/603
+[응답] {... result: {isFavorite: false}}  ← movieId 가 없다. 요청값을 DTO 에 담아 둔다
+
+[MovieLog(auth) 요청] POST .../v8/favorites   body: {movieId: 603}
+[응답] 201 {... result: {favoriteId: 28, movieId: 603,
+                         createdAt: 2026-11-23T04:41:03.920Z}}
+
+[MovieLog(auth) 요청] POST .../v8/favorites   ← 같은 영화를 한 번 더
+[오류] 409 {isSuccess: false, code: FAVORITE409_1,
+            message: 이미 이 영화를 즐겨찾기하셨습니다.}
+
+[MovieLog 요청] GET .../v8/favorites          ← 공개 Client (Interceptor 없음)
+[오류] 401 {isSuccess: false, code: AUTH401_2, message: 로그인이 필요한 요청입니다.}
+
+[MovieLog(auth) 요청] DELETE .../v8/favorites/603
+[응답] 200 {... message: 즐겨찾기를 해제했습니다., result: null}   ← 204 가 아니다
+
+[MovieLog(auth) 요청] DELETE .../v8/favorites/603   ← 없는 것을 또 지우면
+[오류] 404 {isSuccess: false, code: FAVORITE404_1,
+            message: 즐겨찾기한 영화를 찾을 수 없습니다.}
+```
+
+해제가 **200 + result null** 이라 응답 body 를 DTO 로 파싱하지 않습니다. 파싱하면 성공한
+해제가 "result 가 없다" 는 이유로 실패가 됩니다. (평점 삭제의 204 와 다릅니다)
 
 ### 실제 MovieLog 백엔드(v6) 호출 결과
 
@@ -655,6 +829,15 @@ flutter test --tags live --run-skipped
   뒤 뒤로가기를 누르면 Dialog 로 확인합니다. "계속 수정" 은 입력값을 유지한 채 화면에
   머무르고, "나가기" 는 마이페이지로 돌아갑니다. 바꾼 것이 없으면 묻지 않고 바로
   나갑니다. 저장 중에는 `canPop: false` 로 이탈을 막습니다.
+
+- **영화 검색 입력만으로 검색 (9주차 Challenge)** — `TextField` 의 `onChanged` 에 500ms
+  debounce 를 걸었습니다. "어벤져스" 를 칠 때 '어', '어벤', '어벤져' 요청이 나가지
+  않습니다. 입력할 때마다 이전 `Timer` 를 `cancel()` 하고 새로 걸며, 제출(키보드
+  검색·검색 버튼)은 기다리지 않고 바로 보냅니다. `dispose` 에서 대기 중인 타이머를
+  정리합니다. 늦게 도착한 응답이 섞이는 문제는 ViewModel 의 `generation` 이 막습니다.
+
+> 9주차 Challenge 중 **무한 스크롤**과 **평점·즐겨찾기 통합 저장(`/v8/movie-records`)**
+> 은 구현하지 않았습니다.
 
 ## 트러블슈팅
 
@@ -841,3 +1024,42 @@ Header 만 가리는 것으로는 "Token 을 로그에 남기지 않는다" 를 
 **해결** 같은 명령을 끝까지(약 28분) 돌려 두었다. Gradle 이 라이선스를 확인하고
 CMake 3.22.1 을 내려받아 설치한 뒤 `✓ Built build/app/outputs/flutter-apk/app-debug.apk`
 로 끝났다. 처음 실패는 다운로드가 시작되기 전에 끊긴 것이었고, 코드 문제가 아니었다.
+
+### No.16 — 리팩터링 중에 TMDB 401 안내 문구가 사라질 뻔했다
+
+**이슈** 목록 조회를 `PagedMoviesViewModel` 로 옮긴 뒤 "401 은 Token 문제임을 알려준다"
+테스트가 깨졌다.
+
+**문제** 5주차 `MovieListViewModel._messageFor()` 가 401 을
+"TMDB 인증에 실패했어요. Token 설정을 확인해 주세요." 로 바꿔 주고 있었는데, 조회를
+새 ViewModel 로 옮기면서 그 분기를 함께 옮기지 않았다. 네트워크 실패와 같은 문구가 됐다.
+
+**해결** `PagedMoviesViewModel._messageFor()` 로 옮겼다. `.env` 에 Token 을 넣지 않은
+사람이 "서버가 느린가" 하고 계속 재시도하는 것을 막는 문구다. (3주차 No.3 의 재발)
+**기능을 옮길 때 테스트도 함께 옮겨 두지 않았다면 이 분기는 조용히 사라졌을 것이다.**
+
+### No.17 — 상세에서 즐겨찾기를 해제하고 돌아와도 목록에 그대로 있다
+
+**이슈** 내 즐겨찾기 → 상세 → 해제 → 뒤로가기 했는데 해제한 영화가 목록에 남았다.
+
+**문제** 카드의 `onTap` 이 `onOpenMovie(movie)` 를 **호출만** 했다. `context.push` 가
+돌려주는 Future 를 기다리지 않으니 "돌아온 시점" 이라는 것이 없었고, 목록을 다시 조회할
+자리도 없었다.
+
+**해결** 화면 쪽에 `_openMovie()` 를 두고 `await widget.onOpenMovie(movie)` 뒤에
+`mounted` 를 확인한 다음 `refresh()` 를 부른다. 상세에서 무엇을 했는지 목록이 추측하지
+않고 서버에 다시 묻는다. (`test/search_favorites_screen_test.dart` 의 "상세에서 해제하고
+뒤로 오면 목록에서 사라진다" 가 이 회귀를 잡는다)
+
+### No.18 — 목록 아래 "더 보기" 를 테스트가 찾지 못한다
+
+**이슈** footer 를 붙였는데 Widget 테스트에서 `Found 0 widgets with type "MoviePageFooter"`
+가 났다. 앱에서는 잘 보였다.
+
+**문제** 두 가지가 겹쳤다. `ListView` 는 화면 밖의 자식을 **만들지 않는다.** 20장짜리
+Grid 아래의 footer 는 아직 존재하지 않는 Widget 이었다. 그래서 스크롤을 넣었더니 이번에는
+`Bad state: Too many elements` 가 났다. 화면에 Scrollable 이 **세 개**(장르 Chip 가로
+목록, 바깥 ListView, 안쪽 Grid)라 어느 것을 굴릴지 정하지 않았기 때문이다.
+
+**해결** `scrollUntilVisible` 에 `scrollable` 을 명시했다. `RefreshIndicator` 아래의 첫
+Scrollable(= 바깥 ListView)이 굴릴 대상이다. Grid 자체도 Scrollable 이라 `.first` 가 필요하다.
