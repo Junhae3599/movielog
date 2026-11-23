@@ -111,7 +111,7 @@ class FakeRatingApiService extends RatingApiService {
     fetchCalls.add(memberId);
     await _wait();
 
-    final options = RequestOptions(path: '/v7/members/$memberId/ratings');
+    final options = RequestOptions(path: '/v8/members/$memberId/ratings');
 
     switch (mode) {
       case FakeRatingMode.success:
@@ -142,7 +142,7 @@ class FakeRatingApiService extends RatingApiService {
     createCalls.add(request.toJson());
     await _wait();
 
-    _throwIfNeeded(createMode, '/v7/ratings', isWriteOnExisting: false);
+    _throwIfNeeded(createMode, '/v8/ratings', isWriteOnExisting: false);
 
     final created = RatingDto(
       ratingId: _nextRatingId++,
@@ -174,7 +174,7 @@ class FakeRatingApiService extends RatingApiService {
 
     _throwIfNeeded(
       updateMode,
-      '/v7/ratings/$ratingId',
+      '/v8/ratings/$ratingId',
       isWriteOnExisting: true,
     );
 
@@ -203,7 +203,7 @@ class FakeRatingApiService extends RatingApiService {
     deleteCalls.add(ratingId);
     await _wait();
 
-    final path = '/v7/ratings/$ratingId';
+    final path = '/v8/ratings/$ratingId';
     if (failingDeleteIds.contains(ratingId)) {
       throw commonError(
         RequestOptions(path: path),

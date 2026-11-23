@@ -26,6 +26,7 @@ import 'package:movielog/data/models/login_models.dart';
 import 'package:movielog/data/models/rating_request.dart';
 import 'package:movielog/data/services/auth_api_service.dart';
 import 'package:movielog/data/services/member_api_service.dart';
+import 'package:movielog/data/services/favorite_api_service.dart';
 import 'package:movielog/data/services/rating_api_service.dart';
 import 'package:movielog/data/services/sign_up_service.dart';
 import 'package:movielog/data/services/tmdb_movie_service.dart';
@@ -50,6 +51,7 @@ void main() {
   late AuthApiService authApiService;
   late MemberApiService memberApiService;
   late RatingApiService ratingService;
+  late FavoriteApiService favoriteService;
   late TmdbMovieService movieService;
 
   /// 이 파일이 만든 학습용 회원. 첫 가입 테스트에서 채워진다.
@@ -74,6 +76,7 @@ void main() {
     authApiService = AuthApiService(publicClient);
     memberApiService = MemberApiService(authClient);
     ratingService = RatingApiService(publicClient, authClient);
+    favoriteService = FavoriteApiService(authClient);
     movieService = TmdbMovieService(createTmdbClient());
 
     final suffix = _unique();
@@ -89,7 +92,7 @@ void main() {
   });
 
   group('회원가입', () {
-    test('POST /v6/members — 201 공통 응답의 result 에서 memberId 를 읽는다', () async {
+    test('POST /v8/members — 201 공통 응답의 result 에서 memberId 를 읽는다', () async {
       final response = await signUpService.signUp(
         CreateMemberRequest(
           email: createdEmail,
@@ -163,8 +166,8 @@ void main() {
     });
   });
 
-  group('로그인과 내 정보 (v7)', () {
-    test('POST /v7/auth/login — result 에 nickname 과 accessToken 이 온다', () async {
+  group('로그인과 내 정보 (v8)', () {
+    test('POST /v8/auth/login — result 에 nickname 과 accessToken 이 온다', () async {
       final result = await authApiService.login(
         LoginRequest(email: createdEmail, password: password),
       );
@@ -192,10 +195,10 @@ void main() {
       }
     });
 
-    test('Token 없이 GET /v7/members/me 를 부르면 AUTH401_2 다', () async {
+    test('Token 없이 GET /v8/members/me 를 부르면 AUTH401_2 다', () async {
       // 공개용 Client 에는 Interceptor 가 없으므로 Header 가 붙지 않는다.
       try {
-        await publicClient.get('/v7/members/me');
+        await publicClient.get('/v8/members/me');
         fail('401 이 와야 합니다');
       } on DioException catch (error) {
         expect(error.response?.statusCode, equals(401));
@@ -204,7 +207,7 @@ void main() {
       }
     });
 
-    test('GET /v7/members/me — 이메일·닉네임·가입일을 돌려준다', () async {
+    test('GET /v8/members/me — 이메일·닉네임·가입일을 돌려준다', () async {
       final me = await memberApiService.fetchMe();
 
       expect(me.email, equals(createdEmail));
@@ -212,7 +215,7 @@ void main() {
       expect(me.createdAt, isNotNull);
     });
 
-    test('PATCH /v7/members/me — 같은 닉네임은 409 가 아니다', () async {
+    test('PATCH /v8/members/me — 같은 닉네임은 409 가 아니다', () async {
       final same = await memberApiService.updateNickname(createdNickname);
       expect(same.nickname, equals(createdNickname));
 
@@ -235,7 +238,7 @@ void main() {
     });
   });
 
-  group('평점 CRUD (v7 보호 API)', () {
+  group('평점 CRUD (v8 보호 API)', () {
     /// 가입 테스트가 먼저 돌아 memberId 가 채워져 있어야 한다.
     int memberId() {
       final id = createdMemberId;
@@ -254,7 +257,7 @@ void main() {
       expect(ratings, isEmpty);
     });
 
-    test('POST /v7/ratings — 성공 result 가 Rating 객체다', () async {
+    test('POST /v8/ratings — 성공 result 가 Rating 객체다', () async {
       final created = await ratingService.createRating(
         const CreateRatingRequest(
           movieId: movieId,
@@ -357,7 +360,7 @@ void main() {
       expect(entry.movie!.title, isNotEmpty);
     });
 
-    test('DELETE — v7 은 204 가 아니라 200 + result null 이다', () async {
+    test('DELETE — v8 은 204 가 아니라 200 + result null 이다', () async {
       final id = ratingId;
       if (id == null) fail('등록 테스트가 먼저 성공해야 합니다');
 
@@ -381,7 +384,7 @@ void main() {
     test('memberId 형식 오류 — 조회 400 을 우리 문구로 바꾼다', () async {
       // fetchMyRatings 는 int 만 받으므로 잘못된 경로는 Client 로 직접 부른다.
       try {
-        await publicClient.get('/v7/members/abc/ratings');
+        await publicClient.get('/v8/members/abc/ratings');
         fail('400 이 와야 합니다');
       } on DioException catch (error) {
         expect(error.response?.statusCode, equals(400));
@@ -389,6 +392,92 @@ void main() {
           writeMyRatingsErrorMessage(error),
           equals('memberId 형식을 다시 확인해 주세요.'),
         );
+      }
+    });
+  });
+
+  group('즐겨찾기 (9주차 v8 보호 API)', () {
+    // 평점 테스트와 다른 영화를 쓴다. 같은 영화를 쓰면 앞 테스트의 평점
+    // 때문에 어떤 실패가 어느 API 의 것인지 헷갈린다.
+    const movieId = 603; // The Matrix
+
+    test('GET /v8/favorites — 새 회원은 빈 배열이다', () async {
+      final favorites = await favoriteService.fetchMyFavorites();
+
+      expect(favorites, isEmpty);
+    });
+
+    test('등록 전 여부 조회는 false 다', () async {
+      final status = await favoriteService.checkFavorite(movieId: movieId);
+
+      expect(status.isFavorite, isFalse);
+      // 응답에 movieId 가 없어서 요청값을 그대로 담아 둔다.
+      expect(status.movieId, equals(movieId));
+    });
+
+    test('POST /v8/favorites — 201 에 favoriteId 와 createdAt 이 온다', () async {
+      final created = await favoriteService.addFavorite(movieId: movieId);
+
+      expect(created.favoriteId, greaterThan(0));
+      expect(created.movieId, equals(movieId));
+      expect(created.createdAt.isBefore(DateTime.now().toUtc().add(
+            const Duration(minutes: 5),
+          )), isTrue);
+    });
+
+    test('등록 뒤 여부 조회는 true 이고 목록에도 들어 있다', () async {
+      final status = await favoriteService.checkFavorite(movieId: movieId);
+      expect(status.isFavorite, isTrue);
+
+      final favorites = await favoriteService.fetchMyFavorites();
+      expect(
+        favorites.map((favorite) => favorite.movieId),
+        contains(movieId),
+      );
+    });
+
+    test('같은 영화를 다시 등록하면 FAVORITE409_1 이다', () async {
+      try {
+        await favoriteService.addFavorite(movieId: movieId);
+        fail('409 가 와야 합니다');
+      } on DioException catch (error) {
+        expect(error.response?.statusCode, equals(409));
+        expect(apiErrorCode(error), equals('FAVORITE409_1'));
+      }
+    });
+
+    test('Token 없이 부르면 AUTH401_2 다', () async {
+      // 공개 Client 에는 Interceptor 가 없어 Header 가 붙지 않는다.
+      try {
+        await publicClient.get('/v8/favorites');
+        fail('401 이 와야 합니다');
+      } on DioException catch (error) {
+        expect(error.response?.statusCode, equals(401));
+        expect(apiErrorCode(error), equals('AUTH401_2'));
+      }
+    });
+
+    test('DELETE — 200 이고 result 는 null 이다', () async {
+      // 평점 삭제와 달리 204 가 아니다. body 를 파싱하지 않는 이유다.
+      final response = await authClient.delete('/v8/favorites/$movieId');
+
+      expect(response.statusCode, equals(200));
+      expect((response.data as Map<String, dynamic>)['result'], isNull);
+    });
+
+    test('해제 뒤 여부 조회는 다시 false 다', () async {
+      final status = await favoriteService.checkFavorite(movieId: movieId);
+
+      expect(status.isFavorite, isFalse);
+    });
+
+    test('없는 즐겨찾기를 해제하면 FAVORITE404_1 이다', () async {
+      try {
+        await favoriteService.deleteFavorite(movieId: movieId);
+        fail('404 가 와야 합니다');
+      } on DioException catch (error) {
+        expect(error.response?.statusCode, equals(404));
+        expect(apiErrorCode(error), equals('FAVORITE404_1'));
       }
     });
   });

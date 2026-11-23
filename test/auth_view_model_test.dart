@@ -144,7 +144,7 @@ void main() {
 
     test('네트워크 실패는 입력 오류와 다른 문구를 쓴다', () async {
       final viewModel = buildViewModel(
-        authApi: FakeAuthApiService(error: networkError(path: '/v7/auth/login')),
+        authApi: FakeAuthApiService(error: networkError(path: '/v8/auth/login')),
       );
 
       await viewModel.login('movie@example.com', 'Umc1234!');

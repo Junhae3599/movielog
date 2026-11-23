@@ -71,7 +71,7 @@ void main() {
     test('MEMBER409_1 은 입력칸 오류로 남고 입력값을 유지한다', () async {
       final (auth, memberApi) = await signedIn();
       memberApi.updateError = commonError(
-        requestOptionsOf('/v7/members/me'),
+        requestOptionsOf('/v8/members/me'),
         409,
         'MEMBER409_1',
         '이미 사용 중인 닉네임입니다.',
@@ -88,7 +88,7 @@ void main() {
     test('COMMON400 은 서버 문구를 그대로 입력칸에 쓴다', () async {
       final (auth, memberApi) = await signedIn();
       memberApi.updateError = commonError(
-        requestOptionsOf('/v7/members/me'),
+        requestOptionsOf('/v8/members/me'),
         400,
         'COMMON400',
         '닉네임은 2자 이상이어야 합니다.',
@@ -213,7 +213,7 @@ void main() {
         member: fakeMemberInfo(nickname: '무비러버'),
       );
       api.updateError = commonError(
-        requestOptionsOf('/v7/members/me'),
+        requestOptionsOf('/v8/members/me'),
         409,
         'MEMBER409_1',
         '이미 사용 중인 닉네임입니다.',

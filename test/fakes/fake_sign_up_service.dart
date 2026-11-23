@@ -71,11 +71,11 @@ class FakeSignUpService extends SignUpService {
 
   @override
   Future<bool> checkNickname(String nickname) =>
-      _answer(nickname, nicknameCalls, nicknameMode, '/v6/members/nickname');
+      _answer(nickname, nicknameCalls, nicknameMode, '/v8/members/nickname');
 
   @override
   Future<bool> checkEmail(String email) =>
-      _answer(email, emailCalls, emailMode, '/v6/members/email');
+      _answer(email, emailCalls, emailMode, '/v8/members/email');
 
   @override
   Future<CommonResponse<SignUpResult>> signUp(
@@ -84,7 +84,7 @@ class FakeSignUpService extends SignUpService {
     signUpCalls.add(request.toJson());
     if (delay > Duration.zero) await Future.delayed(delay);
 
-    final options = RequestOptions(path: '/v6/members');
+    final options = RequestOptions(path: '/v8/members');
 
     switch (signUpMode) {
       case FakeSignUpMode.success:

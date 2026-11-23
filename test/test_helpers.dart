@@ -4,8 +4,11 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
+import 'package:movielog/core/session/auth_session_bridge.dart';
+import 'package:movielog/core/session/session_guard.dart';
 import 'package:movielog/core/storage/token_storage.dart';
 import 'package:movielog/data/services/auth_api_service.dart';
+import 'package:movielog/data/services/favorite_api_service.dart';
 import 'package:movielog/data/services/member_api_service.dart';
 import 'package:movielog/data/services/rating_api_service.dart';
 import 'package:movielog/data/services/sign_up_service.dart';
@@ -17,6 +20,7 @@ import 'package:movielog/view_models/session_rating_store.dart';
 import 'package:movielog/view_models/sign_up_view_model.dart';
 
 import 'fakes/fake_auth.dart';
+import 'fakes/fake_favorite_api_service.dart';
 import 'fakes/fake_rating_api_service.dart';
 import 'fakes/fake_sign_up_service.dart';
 
@@ -56,6 +60,7 @@ Widget withServices(
   RatingApiService? ratingApiService,
   AuthApiService? authApiService,
   MemberApiService? memberApiService,
+  FavoriteApiService? favoriteApiService,
   TokenStorage? tokenStorage,
   AuthViewModel? authViewModel,
   int? memberId,
@@ -83,6 +88,9 @@ Widget withServices(
       Provider<MemberApiService>.value(
         value: memberApiService ?? FakeMemberApiService(),
       ),
+      Provider<FavoriteApiService>.value(
+        value: favoriteApiService ?? FakeFavoriteApiService(),
+      ),
       ChangeNotifierProvider<AuthViewModel>.value(value: auth),
       ChangeNotifierProvider<LearningMemberSession>(
         create: (_) {
@@ -92,6 +100,24 @@ Widget withServices(
           }
           return session;
         },
+      ),
+      // 9주차: 앱과 같은 모양으로 세션 Guard 를 올린다. 이것이 없으면 상세·
+      // 즐겨찾기 Route 가 계정을 확정하지 못해 로딩에서 멈춘다.
+      Provider<AuthSessionBridge>(
+        create: (context) {
+          final viewModel = context.read<AuthViewModel>();
+          return AuthSessionBridge(
+            authSignals: viewModel,
+            sessionVersion: () => viewModel.sessionVersion,
+            verifiedEmail: () => viewModel.status == AuthStatus.signedIn
+                ? viewModel.member?.email
+                : null,
+          );
+        },
+        dispose: (_, bridge) => bridge.dispose(),
+      ),
+      Provider<SessionGuard>(
+        create: (context) => context.read<AuthSessionBridge>().guard,
       ),
       ChangeNotifierProxyProvider<AuthViewModel, SessionRatingStore>(
         create: (_) => SessionRatingStore(),

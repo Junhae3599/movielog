@@ -13,15 +13,34 @@ import 'package:movielog/screens/movies/widgets/movie_grid.dart';
 import 'package:movielog/screens/movies/widgets/movie_list_empty.dart';
 import 'package:movielog/screens/movies/widgets/movie_list_error.dart';
 import 'package:movielog/screens/movies/widgets/movie_list_loading.dart';
-import 'package:movielog/screens/movies/widgets/movie_list_retry_dialog.dart';
 import 'package:movielog/theme/app_theme.dart';
 import 'package:movielog/view_models/movie_list_view_model.dart';
+import 'package:movielog/widgets/movie_log_button.dart';
+import 'package:movielog/widgets/movie_page_footer.dart';
 
 import 'fakes/fake_tmdb_movie_service.dart';
 import 'test_helpers.dart';
 
 void main() {
   setUp(useInMemoryPreferences);
+
+  /// 목록 맨 아래 footer 까지 스크롤한다.
+  ///
+  /// 화면에 장르 Chip 과 영화 목록 두 개의 Scrollable 이 있어서, 어느 쪽을
+  /// 굴릴지 지정하지 않으면 가로 Chip 목록을 굴리다 실패한다.
+  Future<void> scrollToFooter(WidgetTester tester, Finder target) {
+    return tester.scrollUntilVisible(
+      target,
+      600,
+      // Grid 자체도 Scrollable 이라 바깥 ListView 를 집어야 한다.
+      scrollable: find
+          .descendant(
+            of: find.byType(RefreshIndicator),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+  }
 
   /// 주어진 Fake 로 목록 화면을 띄운다.
   Future<MovieListViewModel> pumpList(
@@ -73,8 +92,9 @@ void main() {
     expect(find.byType(MovieListLoading), findsNothing);
     expect(find.byType(MovieGrid), findsOneWidget);
 
+    // 첫 page 한 장만 보여준다. (9주차 전에는 30개를 모았다)
     final grid = tester.widget<MovieGrid>(find.byType(MovieGrid));
-    expect(grid.movies, hasLength(MovieListViewModel.movieLimit));
+    expect(grid.movies, hasLength(20));
   });
 
   testWidgets('Empty — 목록이 비면 안내 문구를 보여준다', (tester) async {
@@ -141,26 +161,48 @@ void main() {
     expect(service.discoverCalls.genreIds, everyElement(isNull));
   });
 
-  testWidgets('목록이 있는 상태로 실패하면 목록을 지우지 않고 재시도 Dialog 를 띄운다',
-      (tester) async {
+  testWidgets('목록 아래 더 보기를 누르면 다음 page 가 이어 붙는다', (tester) async {
+    final service = FakeTmdbMovieService();
+    await pumpList(tester, service);
+    await tester.pumpAndSettle();
+
+    await scrollToFooter(tester, find.byType(MoviePageFooter));
+    expect(find.byType(MoviePageFooter), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(MovieLogButton, '더 보기'));
+    await tester.pumpAndSettle();
+
+    expect(service.discoverCalls.pages, equals([1, 2]));
+  });
+
+  testWidgets('다음 page 가 실패하면 목록은 남고 하단에 다시 시도가 뜬다', (tester) async {
     final service = FakeTmdbMovieService();
     final viewModel = await pumpList(tester, service);
     await tester.pumpAndSettle();
-    expect(find.byType(MovieGrid), findsOneWidget);
 
     service.mode = FakeTmdbMode.failure;
-    await viewModel.refresh();
+    await viewModel.loadNextPage();
     await tester.pumpAndSettle();
 
-    expect(find.byType(MovieListRetryDialog), findsOneWidget);
-    // 목록은 Dialog 뒤에 그대로 남아 있다.
+    // 목록은 그대로 두고 footer 만 바뀐다.
     expect(find.byType(MovieGrid), findsOneWidget);
+    await scrollToFooter(tester, find.widgetWithText(MovieLogButton, '다시 시도'));
+    expect(find.widgetWithText(MovieLogButton, '다시 시도'), findsOneWidget);
+  });
 
-    // 취소하면 Dialog 만 닫히고 목록은 유지된다.
-    await tester.tap(find.widgetWithText(TextButton, '취소'));
+  testWidgets('마지막 page 에서는 더 이상 없다고 알린다', (tester) async {
+    final service = FakeTmdbMovieService(totalPages: 1);
+    await pumpList(tester, service);
     await tester.pumpAndSettle();
 
-    expect(find.byType(MovieListRetryDialog), findsNothing);
-    expect(find.byType(MovieGrid), findsOneWidget);
+    await scrollToFooter(tester, find.text('더 이상 불러올 영화가 없어요.'));
+    expect(find.widgetWithText(MovieLogButton, '더 보기'), findsNothing);
+  });
+
+  testWidgets('검색 아이콘이 AppBar 에 있다', (tester) async {
+    await pumpList(tester, FakeTmdbMovieService());
+    await tester.pumpAndSettle();
+
+    expect(find.byIcon(Icons.search), findsOneWidget);
   });
 }

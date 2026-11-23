@@ -36,6 +36,14 @@ class DiscoverCall {
   String toString() => 'DiscoverCall(page: $page, genreIds: $genreIds)';
 }
 
+/// 검색 호출 기록.
+class SearchCall {
+  const SearchCall({required this.page, required this.query});
+
+  final int page;
+  final String query;
+}
+
 class FakeTmdbMovieService extends TmdbMovieService {
   FakeTmdbMovieService({
     this.mode = FakeTmdbMode.success,
@@ -45,6 +53,7 @@ class FakeTmdbMovieService extends TmdbMovieService {
     this.duplicateAcrossPages = false,
     this.genreResultCount,
     this.missingMovieIds = const {},
+    this.failGenresOnly = false,
   }) : super(Dio());
 
   FakeTmdbMode mode;
@@ -64,7 +73,11 @@ class FakeTmdbMovieService extends TmdbMovieService {
   /// 영화 상세 조회에서 404 를 돌려줄 movieId. (TMDB 에 없는 영화)
   final Set<int> missingMovieIds;
 
+  /// 장르 조회만 실패시킨다. 영화 목록은 정상으로 둔다.
+  final bool failGenresOnly;
+
   final List<DiscoverCall> discoverCalls = [];
+  final List<SearchCall> searchCalls = [];
 
   /// 영화 상세를 조회한 movieId 기록. 같은 영화를 두 번 묻지 않는지 확인한다.
   final List<int> movieDetailCalls = [];
@@ -126,6 +139,32 @@ class FakeTmdbMovieService extends TmdbMovieService {
     );
   }
 
+  /// 검색은 Discover 와 같은 데이터를 쓰되 호출 기록만 따로 남긴다.
+  /// `query` 가 'none' 이면 결과가 없는 검색을 흉내 낸다.
+  @override
+  Future<TmdbMoviePageDto> searchMovies({
+    required int page,
+    required String query,
+  }) async {
+    searchCalls.add(SearchCall(page: page, query: query));
+    await _wait();
+    _throwIfNeeded('/search/movie');
+
+    if (mode == FakeTmdbMode.empty || query == 'none') {
+      return fakePage(page: page, results: const [], totalPages: 0);
+    }
+
+    final start = (page - 1) * pageSize;
+    return fakePage(
+      page: page,
+      results: List.generate(
+        pageSize,
+        (index) => fakeMovie(start + index + 1, title: '$query $index'),
+      ),
+      totalPages: totalPages,
+    );
+  }
+
   @override
   Future<TmdbMovieDto> fetchMovieDetail(int movieId) async {
     movieDetailCalls.add(movieId);
@@ -148,6 +187,12 @@ class FakeTmdbMovieService extends TmdbMovieService {
   Future<List<TmdbGenreDto>> fetchGenres() async {
     genresCallCount++;
     await _wait();
+    if (failGenresOnly) {
+      throw DioException(
+        requestOptions: RequestOptions(path: '/genre/movie/list'),
+        type: DioExceptionType.connectionError,
+      );
+    }
     _throwIfNeeded('/genre/movie/list');
     return fakeGenres;
   }

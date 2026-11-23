@@ -16,6 +16,7 @@ import 'package:movielog/widgets/movie_rating_input.dart';
 import 'package:movielog/screens/login/login_screen.dart';
 import 'package:movielog/view_models/auth_view_model.dart';
 
+import 'fakes/fake_favorite_api_service.dart';
 import 'fakes/fake_rating_api_service.dart';
 import 'fakes/fake_tmdb_movie_service.dart';
 import 'test_helpers.dart';
@@ -25,6 +26,7 @@ Future<FakeTmdbMovieService> pumpApp(
   required String at,
   FakeTmdbMovieService? service,
   FakeRatingApiService? ratingService,
+  FakeFavoriteApiService? favoriteService,
   int? memberId = testMemberId,
 }) async {
   tester.view.physicalSize = const Size(900, 2200);
@@ -43,6 +45,7 @@ Future<FakeTmdbMovieService> pumpApp(
     withServices(
       fake,
       ratingApiService: ratingService,
+      favoriteApiService: favoriteService,
       authViewModel: auth,
       memberId: memberId,
       child: MaterialApp.router(theme: AppTheme.light, routerConfig: router),
@@ -60,6 +63,7 @@ Future<FakeTmdbMovieService> pumpApp(
 Future<FakeRatingApiService> openFirstMovieDetail(
   WidgetTester tester, {
   FakeRatingApiService? ratingService,
+  FakeFavoriteApiService? favoriteService,
   int? memberId = testMemberId,
 }) async {
   final fake = ratingService ?? FakeRatingApiService();
@@ -68,6 +72,7 @@ Future<FakeRatingApiService> openFirstMovieDetail(
     tester,
     at: '/movies',
     ratingService: fake,
+    favoriteService: favoriteService,
     memberId: memberId,
   );
   await tester.tap(find.byType(MovieCard).first);
@@ -107,22 +112,58 @@ late AuthViewModel auth;
 void main() {
   setUp(useInMemoryPreferences);
 
-  testWidgets('즐겨찾기를 누르면 아이콘이 바뀌고 Snackbar 가 뜬다', (tester) async {
-    await openFirstMovieDetail(tester);
+  testWidgets('즐겨찾기는 서버 응답을 확인한 뒤에 아이콘이 바뀐다', (tester) async {
+    final favorites = FakeFavoriteApiService();
+    await openFirstMovieDetail(tester, favoriteService: favorites);
 
+    // 화면이 열리면 서버에 현재 여부를 한 번 묻는다.
+    expect(favorites.checkCount, equals(1));
     expect(find.byIcon(Icons.bookmark_border), findsOneWidget);
 
-    await tester.tap(find.widgetWithText(TextButton, '즐겨찾기'));
+    await tester.tap(find.byIcon(Icons.bookmark_border));
     await tester.pumpAndSettle();
 
+    expect(favorites.addCount, equals(1));
     expect(find.byIcon(Icons.bookmark), findsOneWidget);
     expect(find.text('즐겨찾기에 추가했어요.'), findsOneWidget);
 
-    await tester.tap(find.widgetWithText(TextButton, '즐겨찾기'));
+    await tester.tap(find.byIcon(Icons.bookmark));
     await tester.pumpAndSettle();
 
+    expect(favorites.deleteCount, equals(1));
     expect(find.byIcon(Icons.bookmark_border), findsOneWidget);
     expect(find.text('즐겨찾기에서 삭제했어요.'), findsOneWidget);
+  });
+
+  testWidgets('등록에 실패하면 아이콘이 그대로 남는다', (tester) async {
+    final favorites = FakeFavoriteApiService()
+      ..addError = favoriteError('COMMON500', status: 500);
+    await openFirstMovieDetail(tester, favoriteService: favorites);
+
+    await tester.tap(find.byIcon(Icons.bookmark_border));
+    await tester.pumpAndSettle();
+
+    // 서버가 거절했으므로 북마크는 눌리기 전 상태 그대로다.
+    expect(find.byIcon(Icons.bookmark_border), findsOneWidget);
+    expect(find.text('즐겨찾기 등록에 실패했어요.'), findsOneWidget);
+  });
+
+  testWidgets('이미 등록된 영화면 같은 POST 를 반복하지 않고 서버 상태로 맞춘다',
+      (tester) async {
+    // 서버에는 이미 있는데 화면은 모르는 상태를 만든다.
+    final favorites = FakeFavoriteApiService()
+      ..addError = favoriteError('FAVORITE409_1');
+    await openFirstMovieDetail(tester, favoriteService: favorites);
+
+    favorites.favorites.add(favorites.lastCheckedMovieId!);
+
+    await tester.tap(find.byIcon(Icons.bookmark_border));
+    await tester.pumpAndSettle();
+
+    expect(favorites.addCount, equals(1), reason: 'POST 를 다시 보냈다');
+    // 409 를 받고 여부를 다시 물어 화면을 서버에 맞춘다.
+    expect(favorites.checkCount, equals(2));
+    expect(find.byIcon(Icons.bookmark), findsOneWidget);
   });
 
   testWidgets('평점 남기기를 누르면 코멘트까지 입력하는 Dialog 가 열린다', (tester) async {

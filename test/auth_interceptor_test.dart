@@ -34,7 +34,7 @@ void main() {
   test('보호 경로에는 Bearer Token 을 붙인다', () async {
     final dio = buildClient(FakeTokenStorage(token: 'abc.def.ghi'));
 
-    for (final path in ['/v7/members/me', '/v7/ratings', '/v7/ratings/12']) {
+    for (final path in ['/v8/members/me', '/v8/ratings', '/v8/ratings/12']) {
       final response = await dio.get<dynamic>(path);
       expect(authorizationOf(response), 'Bearer abc.def.ghi', reason: path);
     }
@@ -44,7 +44,7 @@ void main() {
     final dio = buildClient(FakeTokenStorage(token: 'abc.def.ghi'));
 
     // 보호 경로 목록에 없으므로, 실수로 보호용 Client 로 보내도 Token 이 안 붙는다.
-    final response = await dio.get<dynamic>('/v7/members/7/ratings');
+    final response = await dio.get<dynamic>('/v8/members/7/ratings');
 
     expect(authorizationOf(response), isNull);
   });
@@ -52,10 +52,38 @@ void main() {
   test('로그인·중복 확인 같은 공개 경로에는 붙이지 않는다', () async {
     final dio = buildClient(FakeTokenStorage(token: 'abc.def.ghi'));
 
-    for (final path in ['/v7/auth/login', '/v6/members', '/v6/members/email/a']) {
+    for (final path in [
+      '/v8/auth/login',
+      '/v8/members',
+      '/v8/members/email/a',
+    ]) {
       final response = await dio.get<dynamic>(path);
       expect(authorizationOf(response), isNull, reason: path);
     }
+  });
+
+  test('9주차 즐겨찾기 경로에는 Method 까지 맞을 때만 붙인다', () async {
+    final dio = buildClient(FakeTokenStorage(token: 'abc.def.ghi'));
+
+    // 등록(POST)·목록(GET)·여부(GET)·해제(DELETE) 만 보호 요청이다.
+    final list = await dio.get<dynamic>('/v8/favorites');
+    expect(authorizationOf(list), 'Bearer abc.def.ghi');
+
+    final add = await dio.post<dynamic>('/v8/favorites', data: {'movieId': 550});
+    expect(authorizationOf(add), 'Bearer abc.def.ghi');
+
+    final check = await dio.get<dynamic>('/v8/favorites/550');
+    expect(authorizationOf(check), 'Bearer abc.def.ghi');
+
+    final remove = await dio.delete<dynamic>('/v8/favorites/550');
+    expect(authorizationOf(remove), 'Bearer abc.def.ghi');
+
+    // 명세에 없는 Method 와 경로에는 붙이지 않는다.
+    final put = await dio.put<dynamic>('/v8/favorites');
+    expect(authorizationOf(put), isNull);
+
+    final notANumber = await dio.get<dynamic>('/v8/favorites/latest');
+    expect(authorizationOf(notANumber), isNull);
   });
 
   test('다른 host 로 나가는 요청에는 붙이지 않는다', () async {
@@ -75,7 +103,7 @@ void main() {
   test('Token 이 없으면 Header 없이 보내고 서버의 401 로 판단한다', () async {
     final dio = buildClient(FakeTokenStorage());
 
-    final response = await dio.get<dynamic>('/v7/members/me');
+    final response = await dio.get<dynamic>('/v8/members/me');
 
     // Token 문자열의 유무로 로그인 상태를 확정하지 않는다.
     expect(authorizationOf(response), isNull);
@@ -88,7 +116,7 @@ void main() {
 
     // 로그아웃 전 세션의 Header 가 남아 있는 상황.
     final response = await dio.get<dynamic>(
-      '/v7/members/me',
+      '/v8/members/me',
       options: Options(headers: {'Authorization': 'Bearer old.token'}),
     );
 
@@ -99,7 +127,7 @@ void main() {
     final dio = buildClient(FakeTokenStorage(readThrows: true));
 
     try {
-      await dio.get<dynamic>('/v7/members/me');
+      await dio.get<dynamic>('/v8/members/me');
       fail('요청이 거절돼야 합니다');
     } on DioException catch (error) {
       // 기기 저장소 실패를 401 로 바꾸면 사용자가 로그아웃된다.
