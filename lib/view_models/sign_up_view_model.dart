@@ -218,7 +218,7 @@ class SignUpViewModel extends ChangeNotifier {
     _notify();
   }
 
-  /// POST /v6/members.
+  /// POST /v8/members.
   ///
   /// 중복 확인 GET 을 통과했더라도 그 사이 다른 사용자가 같은 값을 등록할 수
   /// 있다. 그래서 **이 요청의 409 가 최종 중복 결과**다.

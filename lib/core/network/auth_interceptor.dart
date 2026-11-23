@@ -23,18 +23,40 @@ class AuthInterceptor extends Interceptor {
   final TokenStorage _storage;
   final String host;
 
+  /// 9주차에 추가된 즐겨찾기 경로. `/v8/favorites/{movieId}` 의 뒷부분은
+  /// **양의 정수**만 허용한다. 그래야 `/v8/favorites/anything` 같은 오타가
+  /// 보호 경로로 오인되지 않는다.
+  static final _favoriteItem = RegExp(r'^/v8/favorites/[1-9]\d*$');
+
   /// Token 을 실어야 하는 요청인지.
   ///
-  /// 유저별 평점 조회(`/v7/members/{memberId}/ratings`)는 공개 API 라 여기에
+  /// 유저별 평점 조회(`/v8/members/{memberId}/ratings`)는 공개 API 라 여기에
   /// 없다. 그래서 실수로 보호용 Client 로 보내도 Token 이 붙지 않는다.
+  ///
+  /// 즐겨찾기부터는 **Method 까지 본다.** 경로는 같은데 Method 에 따라 없는
+  /// 요청이 있기 때문이다. (`PUT /v8/favorites` 는 명세에 없다)
   bool _isProtected(RequestOptions options) {
     final uri = options.uri;
     if (uri.host != host) return false;
 
     final path = uri.path;
-    return path == '/v7/members/me' ||
-        path == '/v7/ratings' ||
-        path.startsWith('/v7/ratings/');
+    final method = options.method.toUpperCase();
+
+    // 8주차에 연동한 보호 API. v7 → v8 로 경로만 바뀌었다.
+    final fromWeek8 = path == '/v8/members/me' ||
+        path == '/v8/ratings' ||
+        path.startsWith('/v8/ratings/');
+
+    // 9주차: 등록(POST)·내 목록(GET) / 여부 조회(GET)·해제(DELETE).
+    final favorites =
+        (path == '/v8/favorites' && (method == 'GET' || method == 'POST')) ||
+            (_favoriteItem.hasMatch(path) &&
+                (method == 'GET' || method == 'DELETE'));
+
+    // 평점과 즐겨찾기를 한 번에 저장하는 Challenge 용 API.
+    final movieRecord = path == '/v8/movie-records' && method == 'POST';
+
+    return fromWeek8 || favorites || movieRecord;
   }
 
   @override

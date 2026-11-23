@@ -6,7 +6,7 @@ import '../data/models/rating_dto.dart';
 /// 이번 세션에서 내가 쓰기 API 로 만들고 바꾼 평점을 모아 두는 저장소.
 ///
 /// **왜 이런 것이 필요한가.** v7 에는 Token 기반 '내 평점 전체 GET' 이 없다.
-/// 공개 유저별 평점 조회는 `/v7/members/{memberId}/ratings` 로 memberId 를
+/// 공개 유저별 평점 조회는 `/v8/members/{memberId}/ratings` 로 memberId 를
 /// 요구하는데, v7 로그인·내 정보 응답에는 memberId 가 없다. 그래서 명세에 없는
 /// 값을 지어내지 않는 한, **앱을 껐다 켠 뒤 내 평점 전체를 복원할 방법이 없다.**
 ///

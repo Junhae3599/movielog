@@ -1,7 +1,8 @@
 // MovieListViewModel 테스트
 //
-// "최대 30개", "중복 제거", "장르 선택 시 page 1 부터 재조회" 는 화면 정책이므로
-// Service 가 아니라 이 ViewModel 이 지킨다.
+// 9주차에 "최대 30개 수집" 이 **더 보기(페이지네이션)** 로 바뀌었다.
+// 영화 page 조회는 PagedMoviesViewModel 이 맡고, 이 ViewModel 은 장르와
+// 화면 상태만 맡는다. 여기서는 둘을 합친 화면 동작을 확인한다.
 
 import 'package:flutter_test/flutter_test.dart';
 
@@ -17,41 +18,94 @@ void main() {
   MovieListViewModel build(FakeTmdbMovieService service) =>
       MovieListViewModel(service, genrePreference: GenrePreference());
 
-  group('최대 30개 수집', () {
-    test('한 페이지가 20개면 두 페이지를 요청해 정확히 30개를 만든다', () async {
+  group('첫 page 와 더 보기', () {
+    test('처음에는 첫 page 만 불러온다', () async {
       final service = FakeTmdbMovieService();
       final viewModel = build(service);
 
       await viewModel.loadInitial();
 
-      expect(viewModel.movies, hasLength(MovieListViewModel.movieLimit));
-      expect(service.discoverCalls.pages, equals([1, 2]));
+      // 5주차처럼 30개를 모으려고 page 2 를 미리 부르지 않는다.
+      expect(service.discoverCalls.pages, equals([1]));
+      expect(viewModel.movies, hasLength(service.pageSize));
       expect(viewModel.status, equals(MovieListLoadStatus.success));
+      expect(viewModel.paged.hasMore, isTrue);
     });
 
-    test('페이지 사이에 중복이 있어도 TMDB id 기준으로 하나만 남긴다', () async {
-      // 페이지마다 id 가 10개씩만 전진해 이전 페이지와 절반이 겹친다.
+    test('더 보기를 누르면 다음 page 를 뒤에 붙인다', () async {
+      final service = FakeTmdbMovieService();
+      final viewModel = build(service);
+
+      await viewModel.loadInitial();
+      await viewModel.loadNextPage();
+
+      expect(service.discoverCalls.pages, equals([1, 2]));
+      expect(viewModel.movies, hasLength(service.pageSize * 2));
+    });
+
+    test('page 사이에 중복이 있어도 TMDB id 기준으로 하나만 남긴다', () async {
+      // page 마다 id 가 10개씩만 전진해 이전 page 와 절반이 겹친다.
       final service = FakeTmdbMovieService(duplicateAcrossPages: true);
       final viewModel = build(service);
 
       await viewModel.loadInitial();
+      await viewModel.loadNextPage();
 
       final ids = viewModel.movies.ids;
       expect(ids.toSet(), hasLength(ids.length), reason: '중복된 id 가 남아 있다');
-      expect(ids, hasLength(MovieListViewModel.movieLimit));
+      expect(ids, hasLength(service.pageSize + service.pageSize ~/ 2));
     });
 
-    test('더 이상 페이지가 없으면 30개보다 적어도 오류로 보지 않는다', () async {
-      // 장르를 지정하면 결과가 3개뿐이고 total_pages 는 1 이다.
-      final service = FakeTmdbMovieService(genreResultCount: 3);
+    test('다음 page 가 실패해도 목록을 지우지 않고 같은 page 를 다시 요청한다', () async {
+      final service = FakeTmdbMovieService();
       final viewModel = build(service);
+
+      await viewModel.loadInitial();
+      final loaded = viewModel.movies.ids;
+
+      service.mode = FakeTmdbMode.failure;
+      await viewModel.loadNextPage();
+
+      // 목록은 그대로고 오류는 하단에만 남는다.
+      expect(viewModel.movies.ids, equals(loaded));
+      expect(viewModel.status, equals(MovieListLoadStatus.success));
+      expect(viewModel.paged.loadMoreError, isNotNull);
+
+      service.mode = FakeTmdbMode.success;
+      await viewModel.loadNextPage();
+
+      // 실패한 page 번호를 건너뛰지 않는다.
+      expect(service.discoverCalls.pages, equals([1, 2, 2]));
+      expect(viewModel.paged.loadMoreError, isNull);
+    });
+
+    test('마지막 page 까지 받으면 더 받을 것이 없다', () async {
+      final service = FakeTmdbMovieService(totalPages: 2);
+      final viewModel = build(service);
+
+      await viewModel.loadInitial();
+      await viewModel.loadNextPage();
+
+      expect(viewModel.paged.hasMore, isFalse);
+
+      // 끝난 뒤에는 더 보기를 눌러도 요청하지 않는다.
+      await viewModel.loadNextPage();
+      expect(service.discoverCalls.pages, equals([1, 2]));
+    });
+
+    test('장르를 바꾸면 이전 page 와 목록을 버리고 1 부터 다시 받는다', () async {
+      final service = FakeTmdbMovieService();
+      final viewModel = build(service);
+
+      await viewModel.loadInitial();
+      await viewModel.loadNextPage();
+      expect(viewModel.paged.nextPage, equals(3));
 
       await viewModel.selectGenres(const [878]);
 
-      expect(viewModel.movies, hasLength(3));
-      expect(viewModel.status, equals(MovieListLoadStatus.success));
-      // 다음 페이지가 없으므로 한 번만 요청한다.
-      expect(service.discoverCalls.pages, equals([1]));
+      expect(viewModel.paged.nextPage, equals(2), reason: 'page 가 초기화되지 않았다');
+      expect(service.discoverCalls.last.page, equals(1));
+      expect(service.discoverCalls.last.genreIds, equals([878]));
     });
   });
 
@@ -163,54 +217,29 @@ void main() {
       expect(viewModel.message, contains('Token'));
     });
 
-    test('이미 목록이 있으면 실패해도 비우지 않고 재시도 안내만 띄운다', () async {
+    test('새로고침은 현재 장르로 page 1 부터 다시 받는다', () async {
       final service = FakeTmdbMovieService();
       final viewModel = build(service);
 
       await viewModel.loadInitial();
-      final loaded = viewModel.movies;
-      expect(loaded, isNotEmpty);
+      await viewModel.loadNextPage();
 
-      service.mode = FakeTmdbMode.failure;
       await viewModel.refresh();
 
-      expect(viewModel.movies, same(loaded), reason: '목록이 비워졌다');
-      expect(viewModel.status, equals(MovieListLoadStatus.success));
-      expect(viewModel.pendingFailureMessage, isNotNull);
-    });
-
-    test('재시도가 성공하면 최신 목록으로 교체되고 안내가 사라진다', () async {
-      final service = FakeTmdbMovieService();
-      final viewModel = build(service);
-
-      await viewModel.loadInitial();
-      service.mode = FakeTmdbMode.failure;
-      await viewModel.refresh();
-      expect(viewModel.pendingFailureMessage, isNotNull);
-
-      service.mode = FakeTmdbMode.success;
-      await viewModel.retry();
-
-      expect(viewModel.pendingFailureMessage, isNull);
+      expect(service.discoverCalls.pages, equals([1, 2, 1]));
+      expect(viewModel.paged.nextPage, equals(2));
       expect(viewModel.status, equals(MovieListLoadStatus.success));
     });
 
-    test('새로고침 중에도 기존 목록을 유지한다', () async {
-      final service = FakeTmdbMovieService(
-        delay: const Duration(milliseconds: 50),
-      );
+    test('장르 목록을 못 받아도 영화 목록은 보여준다', () async {
+      final service = FakeTmdbMovieService(failGenresOnly: true);
       final viewModel = build(service);
 
       await viewModel.loadInitial();
-      expect(viewModel.movies, isNotEmpty);
 
-      final pending = viewModel.refresh();
-      expect(viewModel.isRefreshing, isTrue);
-      // Loading 화면으로 바뀌지 않는다.
+      expect(viewModel.genres, isEmpty);
       expect(viewModel.status, equals(MovieListLoadStatus.success));
       expect(viewModel.movies, isNotEmpty);
-
-      await pending;
     });
   });
 }

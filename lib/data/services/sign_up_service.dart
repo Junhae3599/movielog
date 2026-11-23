@@ -20,7 +20,7 @@ class SignUpService {
 
   final Dio _dio;
 
-  /// GET /v6/members/nickname/{nickname}
+  /// GET /v8/members/nickname/{nickname}
   ///
   /// 성공 응답은 v6 에서도 Wrapper 없이 `{"available": true}` 가 그대로 온다.
   /// (실패만 공통 응답으로 감싸진다)
@@ -29,18 +29,18 @@ class SignUpService {
   /// [Uri.encodeComponent] 로 인코딩한다.
   Future<bool> checkNickname(String nickname) async {
     final encoded = Uri.encodeComponent(nickname.trim());
-    final response = await _dio.get('/v6/members/nickname/$encoded');
+    final response = await _dio.get('/v8/members/nickname/$encoded');
     return CheckResult.fromJson(response.data as Map<String, dynamic>).available;
   }
 
-  /// GET /v6/members/email/{email}
+  /// GET /v8/members/email/{email}
   Future<bool> checkEmail(String email) async {
     final encoded = Uri.encodeComponent(email.trim());
-    final response = await _dio.get('/v6/members/email/$encoded');
+    final response = await _dio.get('/v8/members/email/$encoded');
     return CheckResult.fromJson(response.data as Map<String, dynamic>).available;
   }
 
-  /// POST /v6/members — 성공은 201 + 공통 응답의 `result` 에 회원 정보.
+  /// POST /v8/members — 성공은 201 + 공통 응답의 `result` 에 회원 정보.
   ///
   /// 중복 확인을 통과한 직후에도 다른 사용자가 같은 값을 먼저 등록할 수 있다.
   /// 그래서 **이 요청의 409 가 최종 중복 결과**이고, 중복 확인 GET 은 미리
@@ -48,7 +48,7 @@ class SignUpService {
   Future<CommonResponse<SignUpResult>> signUp(
     CreateMemberRequest request,
   ) async {
-    final response = await _dio.post('/v6/members', data: request.toJson());
+    final response = await _dio.post('/v8/members', data: request.toJson());
 
     return CommonResponse<SignUpResult>.fromJson(
       response.data as Map<String, dynamic>,

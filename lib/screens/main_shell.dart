@@ -11,7 +11,7 @@ import '../view_models/auth_view_model.dart';
 /// 들고 있어 둘이 어긋나지 않는다.
 ///
 /// 8주차에 StatelessWidget 에서 StatefulWidget 이 됐다. 내 정보(`GET
-/// /v7/members/me`)를 **여기서 한 번** 불러오기 위해서다.
+/// /v8/members/me`)를 **여기서 한 번** 불러오기 위해서다.
 ///
 /// 홈 화면의 `initState` 에서 부르지 않은 이유: 닉네임은 홈이 아니라
 /// 마이페이지에서 쓰이는데, 로그인 직후 곧바로 `/my` 로 들어가면 홈을 거치지

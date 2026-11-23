@@ -82,7 +82,7 @@ void main() {
     }
   });
 
-  test('Discover — page 1 부터 모아 중복 없이 30개를 만든다', () async {
+  test('Discover — 첫 page 를 받고 더 보기로 다음 page 를 이어 붙인다', () async {
     final viewModel = MovieListViewModel(
       service,
       genrePreference: GenrePreference(),
@@ -91,7 +91,11 @@ void main() {
     await viewModel.loadInitial();
 
     expect(viewModel.status, equals(MovieListLoadStatus.success));
-    expect(viewModel.movies, hasLength(MovieListViewModel.movieLimit));
+    final firstPageCount = viewModel.movies.length;
+    expect(firstPageCount, greaterThan(0));
+
+    await viewModel.loadNextPage();
+    expect(viewModel.movies.length, greaterThan(firstPageCount));
 
     final ids = viewModel.movies.map((movie) => movie.id).toList();
     expect(ids.toSet(), hasLength(ids.length), reason: '중복된 영화 id 가 남아 있다');
@@ -140,6 +144,6 @@ void main() {
     await viewModel.selectGenres(const []);
 
     expect(viewModel.selectedGenreIds, isEmpty);
-    expect(viewModel.movies, hasLength(MovieListViewModel.movieLimit));
+    expect(viewModel.movies, isNotEmpty);
   });
 }

@@ -14,7 +14,7 @@ import 'widgets/profile_menu_tile.dart';
 /// 마이페이지.
 ///
 /// 8주차에 화면의 출처가 바뀌었다. 1주차의 하드코딩된 '무비러버' 대신
-/// `GET /v7/members/me` 로 받은 **내 정보**를 보여준다. 응답에 들어 있는 값은
+/// `GET /v8/members/me` 로 받은 **내 정보**를 보여준다. 응답에 들어 있는 값은
 /// 이메일·닉네임·가입일 셋뿐이라, 1주차 시안의 통계·장르는 더 보여줄 근거가
 /// 없어 내렸다. 화면에 있던 숫자를 유지하려고 가짜 값을 만들지 않는다.
 ///
@@ -79,6 +79,11 @@ class ProfileScreen extends StatelessWidget {
                   ProfileMenuTile(
                     title: '내가 등록한 평점',
                     onTap: () => context.push('/my/ratings'),
+                  ),
+                  // 9주차: 평점 행 아래에 즐겨찾기 행을 둔다.
+                  ProfileMenuTile(
+                    title: '내 즐겨찾기',
+                    onTap: () => context.push('/my/favorites'),
                   ),
                 ],
               ),

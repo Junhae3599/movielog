@@ -126,7 +126,7 @@ class FakeMemberApiService implements MemberApiService {
 /// 보호 요청의 인증 실패를 만든다. (`AUTH401_2/3/4`)
 DioException authError(String code, {int statusCode = 401}) {
   return commonError(
-    RequestOptions(path: '/v7/members/me'),
+    RequestOptions(path: '/v8/members/me'),
     statusCode,
     code,
     switch (code) {
@@ -139,7 +139,7 @@ DioException authError(String code, {int statusCode = 401}) {
 }
 
 /// 네트워크 실패. **401 이 아니다.**
-DioException networkError({String path = '/v7/members/me'}) {
+DioException networkError({String path = '/v8/members/me'}) {
   return DioException(
     requestOptions: RequestOptions(path: path),
     type: DioExceptionType.connectionError,

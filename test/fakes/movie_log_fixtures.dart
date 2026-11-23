@@ -20,7 +20,7 @@ RatingDto fakeRating(
   );
 }
 
-/// GET /v7/members/me 의 result. **memberId 가 없다.**
+/// GET /v8/members/me 의 result. **memberId 가 없다.**
 MemberInfo fakeMemberInfo({
   String email = 'movie@example.com',
   String nickname = '무비러버',

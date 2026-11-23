@@ -5,9 +5,12 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import 'core/network/movie_log_client.dart';
+import 'core/session/auth_session_bridge.dart';
+import 'core/session/session_guard.dart';
 import 'core/network/tmdb_client.dart';
 import 'core/storage/token_storage.dart';
 import 'data/services/auth_api_service.dart';
+import 'data/services/favorite_api_service.dart';
 import 'data/services/member_api_service.dart';
 import 'data/services/rating_api_service.dart';
 import 'data/services/sign_up_service.dart';
@@ -59,6 +62,10 @@ class MovieLogApp extends StatelessWidget {
         Provider<RatingApiService>(
           create: (_) => RatingApiService(publicClient, authClient),
         ),
+        // 즐겨찾기는 네 메서드가 모두 보호 API 라 Client 가 하나다.
+        Provider<FavoriteApiService>(
+          create: (_) => FavoriteApiService(authClient),
+        ),
         ChangeNotifierProvider<AuthViewModel>(
           create: (context) => AuthViewModel(
             context.read<AuthApiService>(),
@@ -69,6 +76,25 @@ class MovieLogApp extends StatelessWidget {
         // 회원가입 응답의 memberId 를 기억해 두는 곳. 공개 평점 조회에만 쓴다.
         ChangeNotifierProvider<LearningMemberSession>(
           create: (_) => LearningMemberSession(),
+        ),
+        // 인증 상태(sessionVersion + 확인된 email)를 SessionGuard 에 전달한다.
+        // AuthViewModel 을 대체하지 않고 연결만 한다.
+        Provider<AuthSessionBridge>(
+          create: (context) {
+            final auth = context.read<AuthViewModel>();
+            return AuthSessionBridge(
+              authSignals: auth,
+              sessionVersion: () => auth.sessionVersion,
+              // 서버가 확인해 준 email 만 계정 식별자로 쓴다.
+              verifiedEmail: () => auth.status == AuthStatus.signedIn
+                  ? auth.member?.email
+                  : null,
+            );
+          },
+          dispose: (_, bridge) => bridge.dispose(),
+        ),
+        Provider<SessionGuard>(
+          create: (context) => context.read<AuthSessionBridge>().guard,
         ),
         // 인증 세션이 바뀌면 이번 세션에 등록한 평점을 버린다.
         // Proxy 로 묶어 두면 "어디서 비우는지" 를 찾아다닐 필요가 없다.

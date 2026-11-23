@@ -14,13 +14,13 @@ class AuthApiService {
 
   final Dio _publicDio;
 
-  /// POST /v7/auth/login — 성공은 200 + 공통 응답의 `result` 에 nickname/accessToken.
+  /// POST /v8/auth/login — 성공은 200 + 공통 응답의 `result` 에 nickname/accessToken.
   ///
   /// 실패(401 `AUTH401_1`)는 [DioException] 으로 올라가고, 그것을 Form 오류로
   /// 번역하는 일은 ViewModel 이 한다. Service 는 HTTP 와 DTO 변환만 담당한다.
   Future<LoginResult> login(LoginRequest request) async {
     final response = await _publicDio.post(
-      '/v7/auth/login',
+      '/v8/auth/login',
       data: request.toJson(),
     );
 

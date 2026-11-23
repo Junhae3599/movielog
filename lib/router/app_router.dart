@@ -3,16 +3,20 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../core/session/session_guard.dart';
 import '../data/models/tmdb_movie_dto.dart';
+import '../data/services/favorite_api_service.dart';
 import '../data/services/member_api_service.dart';
 import '../data/services/rating_api_service.dart';
 import '../data/services/sign_up_service.dart';
 import '../data/services/tmdb_movie_service.dart';
+import '../screens/favorites/favorites_screen.dart';
 import '../screens/home/home_screen.dart';
 import '../screens/login/login_screen.dart';
 import '../screens/main_shell.dart';
 import '../screens/movie_detail/movie_detail_loader.dart';
 import '../screens/movies/movie_list_screen.dart';
+import '../screens/movies/movie_search_screen.dart';
 import '../screens/my_ratings/my_ratings_screen.dart';
 import '../screens/profile/edit_profile_screen.dart';
 import '../screens/profile/profile_screen.dart';
@@ -20,10 +24,13 @@ import '../screens/sign_up/sign_up_screen.dart';
 import '../start_screen.dart';
 import '../view_models/auth_view_model.dart';
 import '../view_models/edit_profile_view_model.dart';
+import '../view_models/favorite_detail_view_model.dart';
+import '../view_models/favorites_view_model.dart';
 import '../view_models/learning_member_session.dart';
 import '../view_models/movie_home_view_model.dart';
 import '../view_models/movie_list_view_model.dart';
 import '../view_models/my_ratings_view_model.dart';
+import '../view_models/paged_movies_view_model.dart';
 import '../view_models/session_rating_store.dart';
 import '../view_models/sign_up_view_model.dart';
 
@@ -183,6 +190,44 @@ GoRouter createRouter(AuthViewModel authViewModel) {
                     },
                   ),
                   GoRoute(
+                    // 최종 경로: /my/favorites
+                    path: 'favorites',
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (context, state) {
+                      final auth = context.watch<AuthViewModel>();
+                      final member = auth.member;
+
+                      // 내 정보가 아직 없으면 계정을 확정할 수 없다.
+                      if (member == null) {
+                        return _FavoritesPlaceholder(auth: auth);
+                      }
+
+                      final guard = context.read<SessionGuard>();
+                      // Bridge 가 아직 이 계정으로 세션을 열기 전이다.
+                      if (guard.accountId != member.email) {
+                        return const Scaffold(
+                          body: Center(child: CircularProgressIndicator()),
+                        );
+                      }
+
+                      return ChangeNotifierProvider<FavoritesViewModel>(
+                        // 계정이나 세션이 바뀌면 **새 ViewModel** 을 만든다.
+                        // 그래야 이전 계정의 목록이 남지 않는다.
+                        key: ValueKey('${member.email}:${guard.generation}'),
+                        create: (context) => FavoritesViewModel(
+                          favoriteApi: context.read<FavoriteApiService>(),
+                          tmdbApi: context.read<TmdbMovieService>(),
+                          sessionGuard: guard,
+                          accountId: member.email,
+                        ),
+                        child: FavoritesScreen(
+                          onOpenMovie: (movie) =>
+                              context.push('/movies/${movie.id}', extra: movie),
+                        ),
+                      );
+                    },
+                  ),
+                  GoRoute(
                     // 최종 경로: /my/profile/edit
                     path: 'profile/edit',
                     parentNavigatorKey: rootNavigatorKey,
@@ -211,6 +256,20 @@ GoRouter createRouter(AuthViewModel authViewModel) {
         ],
       ),
       GoRoute(
+        // ':movieId' 보다 **먼저** 선언한다. 뒤에 두면 'search' 가 영화 id 로
+        // 해석돼 "영화 ID가 올바르지 않습니다." 화면이 열린다.
+        path: '/movies/search',
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) =>
+            ChangeNotifierProvider<PagedMoviesViewModel>(
+          // 영화 목록 화면과 **다른 인스턴스**다. 공유하면 검색 결과가
+          // 영화 탭에도 남는다.
+          create: (context) =>
+              PagedMoviesViewModel(context.read<TmdbMovieService>()),
+          child: const MovieSearchScreen(),
+        ),
+      ),
+      GoRoute(
         path: '/movies/:movieId',
         // NavigationBar 를 덮고 전체 화면으로 열린다.
         parentNavigatorKey: rootNavigatorKey,
@@ -227,14 +286,60 @@ GoRouter createRouter(AuthViewModel authViewModel) {
           // 목록에서 이미 받아 둔 영화 정보를 함께 넘겨 다시 요청하지 않는다.
           // URL 로 직접 들어오면 extra 가 없으므로 Loader 가 TMDB 에 다시 묻는다.
           final extra = state.extra;
-          return MovieDetailLoader(
+          final loader = MovieDetailLoader(
             movieId: id,
             initialMovie: extra is TmdbMovieDto && extra.id == id ? extra : null,
+          );
+
+          final member = context.watch<AuthViewModel>().member;
+          final guard = context.read<SessionGuard>();
+
+          // 즐겨찾기는 사용자별 데이터다. 계정이 확정되기 전에는 ViewModel 을
+          // 만들지 않는다. (영화 정보 자체는 공개라 로딩만 보여주면 된다)
+          if (member == null || guard.accountId != member.email) {
+            return const Scaffold(
+              body: Center(child: CircularProgressIndicator()),
+            );
+          }
+
+          return ChangeNotifierProvider<FavoriteDetailViewModel>(
+            key: ValueKey('${member.email}:${guard.generation}:$id'),
+            create: (context) => FavoriteDetailViewModel(
+              movieId: id,
+              favoriteApi: context.read<FavoriteApiService>(),
+              sessionGuard: guard,
+              accountId: member.email,
+            ),
+            child: loader,
           );
         },
       ),
     ],
   );
+}
+
+/// 내 정보를 아직 못 받은 상태에서 내 즐겨찾기 화면에 들어온 경우.
+///
+/// 인디케이터만 계속 돌리지 않고, 실패했으면 다시 조회 버튼을 준다.
+class _FavoritesPlaceholder extends StatelessWidget {
+  const _FavoritesPlaceholder({required this.auth});
+
+  final AuthViewModel auth;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(centerTitle: true, title: const Text('내 즐겨찾기')),
+      body: Center(
+        child: auth.memberStatus == MemberLoadStatus.error
+            ? ElevatedButton(
+                onPressed: () => auth.loadMember(force: true),
+                child: const Text('내 정보 다시 조회'),
+              )
+            : const CircularProgressIndicator(),
+      ),
+    );
+  }
 }
 
 /// 내 정보를 아직 못 받은 상태에서 프로필 수정 화면에 들어온 경우.

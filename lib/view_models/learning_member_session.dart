@@ -8,7 +8,7 @@ import 'package:flutter/foundation.dart';
 /// 식별하므로, **로그인 상태를 아는 것은 [AuthViewModel] 하나다.**
 ///
 /// 그래도 지우지 않고 남긴 이유는 하나다. 공개 유저별 평점 조회
-/// (`GET /v7/members/{memberId}/ratings`)는 v7 에서도 memberId path 를
+/// (`GET /v8/members/{memberId}/ratings`)는 v7 에서도 memberId path 를
 /// 유지하는데, 로그인 응답에는 memberId 가 없다. 그 값을 **합법적으로 알 수
 /// 있는 유일한 경로**가 회원가입 응답이다.
 ///

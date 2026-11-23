@@ -51,6 +51,27 @@ class TmdbMovieService {
     return TmdbMoviePageDto.fromJson(response.data as Map<String, dynamic>);
   }
 
+  /// 검색어로 찾는 영화 목록. GET /search/movie
+  ///
+  /// `query` 는 **필수**이고 빈 문자열을 보내면 TMDB 가 422 를 돌려준다.
+  /// 빈 검색어를 거르는 일은 ViewModel 이 먼저 한다. (여기서 조용히 넘기면
+  /// 호출한 쪽은 "결과가 없다" 와 "보내지 않았다" 를 구분할 수 없다)
+  Future<TmdbMoviePageDto> searchMovies({
+    required int page,
+    required String query,
+  }) async {
+    final response = await _dio.get(
+      '/search/movie',
+      queryParameters: {
+        'query': query,
+        'language': 'ko-KR',
+        'page': page,
+        'include_adult': false,
+      },
+    );
+    return TmdbMoviePageDto.fromJson(response.data as Map<String, dynamic>);
+  }
+
   /// 영화 한 편의 상세. GET /movie/{movie_id}
   ///
   /// 목록 API 와 달리 `results` 로 감싸지 않고 영화 객체를 그대로 돌려준다.

@@ -7,9 +7,11 @@ import 'package:provider/provider.dart';
 import '../../data/models/tmdb_movie_dto.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_text_styles.dart';
+import '../../view_models/favorite_detail_view_model.dart';
 import '../../view_models/movie_detail_view_model.dart';
 import '../../view_models/submit_status.dart';
 import '../../widgets/common_app_bar.dart';
+import '../../widgets/favorite_button.dart';
 import '../../widgets/rating_dialog.dart';
 import '../../widgets/tmdb_poster_image.dart';
 
@@ -32,18 +34,14 @@ class MovieDetailScreen extends StatefulWidget {
 }
 
 class _MovieDetailScreenState extends State<MovieDetailScreen> {
-  bool _isFavorite = false;
-
-  void _toggleFavorite() {
-    setState(() => _isFavorite = !_isFavorite);
-
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(_isFavorite ? '즐겨찾기에 추가했어요.' : '즐겨찾기에서 삭제했어요.'),
-        ),
-      );
+  @override
+  void initState() {
+    super.initState();
+    // 서버의 즐겨찾기 여부를 **화면이 열릴 때 한 번만** 확인한다.
+    // build() 에서 부르면 다시 그려질 때마다 요청이 나간다.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) context.read<FavoriteDetailViewModel>().load();
+    });
   }
 
   /// 평점 Dialog 를 열고, 저장까지 끝난 뒤에만 Snackbar 를 띄운다.
@@ -104,9 +102,22 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
-            child: Consumer<MovieDetailViewModel>(
-              builder: (context, viewModel, child) =>
-                  _MovieInfo(movie: movie, myScore: viewModel.submittedRating?.score),
+            // 제목·정보 오른쪽에 즐겨찾기 북마크를 둔다. 3주차의 하단
+            // "즐겨찾기" 버튼은 서버 연동과 함께 이 자리로 옮겼다.
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Consumer<MovieDetailViewModel>(
+                    builder: (context, viewModel, child) => _MovieInfo(
+                      movie: movie,
+                      myScore: viewModel.submittedRating?.score,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                const FavoriteButton(),
+              ],
             ),
           ),
           const Divider(height: 40, thickness: 8, color: AppColors.cardFill),
@@ -131,24 +142,9 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
       bottomNavigationBar: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+          // 즐겨찾기가 제목 옆으로 올라가 이 줄에는 평점 남기기 하나만 남는다.
           child: Row(
             children: [
-              Expanded(
-                child: TextButton.icon(
-                  onPressed: _toggleFavorite,
-                  icon: Icon(
-                    _isFavorite ? Icons.bookmark : Icons.bookmark_border,
-                  ),
-                  label: const Text('즐겨찾기'),
-                  style: TextButton.styleFrom(
-                    minimumSize: const Size(0, 52),
-                    shape: const StadiumBorder(
-                      side: BorderSide(color: AppColors.violet),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
               Expanded(
                 // 로그인 전에는 서버가 요청자를 식별할 수 없으므로 버튼을 잠근다.
               // (화면이 열려 있는 동안 Token 이 만료되는 경우를 위한 것이다)
