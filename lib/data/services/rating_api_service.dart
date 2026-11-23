@@ -13,9 +13,9 @@ import '../models/rating_request.dart';
 ///
 /// | 동작 | v6 | v7 |
 /// | --- | --- | --- |
-/// | 등록 | `POST /v6/members/{id}/ratings` | `POST /v7/ratings` |
-/// | 수정 | `PATCH /v6/members/{id}/ratings/{rid}` | `PATCH /v7/ratings/{rid}` |
-/// | 삭제 | `DELETE` 같은 경로, 204 + 본문 없음 | `DELETE /v7/ratings/{rid}`, 200 + result null |
+/// | 등록 | `POST /v8/members/{id}/ratings` | `POST /v8/ratings` |
+/// | 수정 | `PATCH /v8/members/{id}/ratings/{rid}` | `PATCH /v8/ratings/{rid}` |
+/// | 삭제 | `DELETE` 같은 경로, 204 + 본문 없음 | `DELETE /v8/ratings/{rid}`, 200 + result null |
 /// | 사용자 식별 | path 의 memberId | `Authorization: Bearer ...` |
 /// | 등록/수정 result | ID? / null | Rating 객체 |
 /// | 도메인 오류 | COMMON 계열 | AUTH / MEMBER / RATING 계열 |
@@ -35,7 +35,7 @@ class RatingApiService {
   /// 보호 쓰기용. 요청마다 Interceptor 가 `Authorization` 을 붙인다.
   final Dio _authDio;
 
-  /// GET /v7/members/{memberId}/ratings — 공개 조회.
+  /// GET /v8/members/{memberId}/ratings — 공개 조회.
   ///
   /// 성공 응답은 Wrapper 없이 평점 배열이 그대로 온다. 평점이 없는 회원은
   /// 빈 배열이다. (실패가 아니다)
@@ -44,21 +44,21 @@ class RatingApiService {
   /// 이미 아는 경우에만** 쓸 수 있다. (이 앱에서는 이번 세션에 회원가입을 한
   /// 경우다) Token 기반 '내 평점 전체 GET' 은 아직 명세에 없다.
   Future<List<RatingDto>> fetchMyRatings(int memberId) async {
-    final response = await _publicDio.get('/v7/members/$memberId/ratings');
+    final response = await _publicDio.get('/v8/members/$memberId/ratings');
     return parseRatingList(response.data);
   }
 
-  /// POST /v7/ratings — 성공은 201 + result 에 **Rating 객체**.
+  /// POST /v8/ratings — 성공은 201 + result 에 **Rating 객체**.
   ///
   /// v6 에서는 result 계약이 불확실해 status 만 보고 목록을 다시 조회했다.
   /// v7 은 저장된 평점을 그대로 내려주므로, 등록 직후 재조회 없이 그 객체로
   /// 화면을 갱신한다. body 에 memberId 를 넣지 않는다.
   Future<RatingDto> createRating(CreateRatingRequest request) async {
-    final response = await _authDio.post('/v7/ratings', data: request.toJson());
+    final response = await _authDio.post('/v8/ratings', data: request.toJson());
     return parseRatingResult(response.data);
   }
 
-  /// PATCH /v7/ratings/{ratingId} — 성공은 200 + result 에 Rating 객체.
+  /// PATCH /v8/ratings/{ratingId} — 성공은 200 + result 에 Rating 객체.
   ///
   /// **PATCH 이지만 부분 수정이 아니라 전체 교체다.** comment 를 생략하면
   /// 서버에 null 로 전달되어 기존 후기가 지워진다. 그래서 [UpdateRatingRequest]
@@ -70,19 +70,19 @@ class RatingApiService {
     String? comment,
   }) async {
     final response = await _authDio.patch(
-      '/v7/ratings/$ratingId',
+      '/v8/ratings/$ratingId',
       data: UpdateRatingRequest(score: score, comment: comment).toJson(),
     );
     return parseRatingResult(response.data);
   }
 
-  /// DELETE /v7/ratings/{ratingId} — 성공은 **204 가 아니라 200** + result null.
+  /// DELETE /v8/ratings/{ratingId} — 성공은 **204 가 아니라 200** + result null.
   ///
   /// v6 의 204 는 본문이 없어 공통 응답 형식을 실을 수 없었다. v7 은 삭제도
   /// 같은 형식을 유지하려고 200 을 쓴다. 그래서 `statusCode != 204` 를 실패로
   /// 보던 v6 검사를 그대로 두면 **성공한 삭제가 실패로 보인다.**
   Future<void> deleteRating(int ratingId) async {
-    final response = await _authDio.delete('/v7/ratings/$ratingId');
+    final response = await _authDio.delete('/v8/ratings/$ratingId');
 
     if (response.statusCode != 200) {
       throw StateError('예상하지 못한 삭제 응답: ${response.statusCode}');

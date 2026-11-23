@@ -1,7 +1,7 @@
 // lib/data/models/member_info.dart
 import 'common_response.dart';
 
-/// GET·PATCH /v7/members/me 응답의 `result`.
+/// GET·PATCH /v8/members/me 응답의 `result`.
 ///
 /// 로그인 응답과 마찬가지로 **memberId 가 없다.** 서버가 이미 Token 으로
 /// 요청자를 알고 있으니 다시 알려줄 이유가 없다. 화면이 ID 없이 동작하도록

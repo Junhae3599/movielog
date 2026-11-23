@@ -1,6 +1,6 @@
 // lib/data/models/login_models.dart
 
-/// POST /v7/auth/login 의 요청 body.
+/// POST /v8/auth/login 의 요청 body.
 ///
 /// 이메일만 trim 한다. 비밀번호는 앞뒤 공백도 사용자가 입력한 값의 일부일 수
 /// 있으므로 손대지 않는다. (공백을 지우면 맞는 비밀번호가 틀리게 된다)

@@ -104,7 +104,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
     if (viewModel.submitStatus == SubmitStatus.success &&
         viewModel.createdMemberId != null) {
       // 가입 응답의 memberId 를 이메일과 함께 기억해 둔다. 공개 유저별 평점
-      // 조회(`/v7/members/{memberId}/ratings`)가 쓰는 유일한 출처이고,
+      // 조회(`/v8/members/{memberId}/ratings`)가 쓰는 유일한 출처이고,
       // 로그인 응답에는 memberId 가 없다.
       context.read<LearningMemberSession>().remember(
             memberId: viewModel.createdMemberId!,

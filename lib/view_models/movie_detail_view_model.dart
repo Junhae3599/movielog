@@ -17,7 +17,7 @@ import 'submit_status.dart';
 /// 화면이 맡는다.
 ///
 /// 8주차에 바뀐 것은 두 가지다.
-/// 1. 요청에 memberId 가 사라졌다. 등록 경로가 `/v7/ratings` 이고, 요청자는
+/// 1. 요청에 memberId 가 사라졌다. 등록 경로가 `/v8/ratings` 이고, 요청자는
 ///    `Authorization` Header 로만 식별된다. **body 로 옮기지도 않았다.**
 /// 2. 등록 성공 응답이 Rating 객체라서, 재조회 없이 그 값으로 화면을 갱신한다.
 class MovieDetailViewModel extends ChangeNotifier {
