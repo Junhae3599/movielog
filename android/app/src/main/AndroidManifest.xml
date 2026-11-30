@@ -1,6 +1,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- 10주차: release 빌드에서 TMDB/MovieLog API 를 호출하려면 반드시 필요하다.
+         Flutter 기본 프로젝트는 debug/profile 용 Manifest 에만 이 권한을 넣어 두므로,
+         여기에 적지 않으면 debug 에서는 되던 통신이 release 에서만 실패한다. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <application
-        android:label="movielog"
+        android:label="MovieLog"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

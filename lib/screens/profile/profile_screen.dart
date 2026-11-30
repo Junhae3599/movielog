@@ -3,10 +3,12 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../../theme/app_colors.dart';
 import '../../theme/app_text_styles.dart';
 import '../../view_models/auth_view_model.dart';
 import '../../widgets/common_app_bar.dart';
 import '../../widgets/movie_log_button.dart';
+import '../about/about_screen.dart';
 import 'widgets/edit_profile_button.dart';
 import 'widgets/profile_header.dart';
 import 'widgets/profile_menu_tile.dart';
@@ -33,6 +35,13 @@ class ProfileScreen extends StatelessWidget {
       appBar: CommonAppBar(
         title: '내 프로필',
         actions: [
+          // 10주차: 앱 정보(TMDB 출처) 진입점. 로그아웃 버튼 왼쪽에 둔다.
+          IconButton(
+            tooltip: '앱 정보',
+            color: AppColors.violet,
+            icon: const Icon(Icons.info_outline),
+            onPressed: () => context.push(AboutScreen.routePath),
+          ),
           TextButton(
             onPressed: auth.storageCleanupInProgress
                 ? null

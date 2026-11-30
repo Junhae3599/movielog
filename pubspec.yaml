@@ -42,6 +42,7 @@ dependencies:
   provider: ^6.1.5+1
   flutter_dotenv: ^6.0.1
   flutter_secure_storage: ^11.2.0
+  package_info_plus: ^10.2.2
 
 dev_dependencies:
   flutter_test:
@@ -54,6 +55,8 @@ dev_dependencies:
   # rules and activating additional ones.
   flutter_lints: ^6.0.0
   shared_preferences_platform_interface: ^2.4.2
+  flutter_launcher_icons: ^0.14.4
+  flutter_native_splash: ^2.4.6
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
@@ -110,3 +113,33 @@ flutter:
   #
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
+
+# ─────────────────────────────────────────────────────────────────────────────
+# 10주차: 앱 아이콘과 네이티브 Splash 생성 설정.
+#
+# 둘 다 `dart run` 으로 **파일을 만들 때만** 읽히는 설정이다. 앱 실행 코드에는
+# 들어가지 않으므로 패키지도 dev_dependencies 에만 있다.
+# 원본 이미지(assets/icon/)는 생성에만 쓰므로 위 `flutter: assets:` 에 등록하지
+# 않는다. 등록하면 쓰지도 않는 1024px PNG 두 장이 APK 에 그대로 실린다.
+# ─────────────────────────────────────────────────────────────────────────────
+
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: "assets/icon/app_icon.png"
+  # App Store 는 알파 채널이 있는 아이콘을 받지 않는다.
+  remove_alpha_ios: true
+  # Android 8.0+ 어댑티브 아이콘. 전경/배경을 나눠 두면 런처가 원형으로 잘라도
+  # 로고가 안전 영역(가운데 66%) 안에 있어 잘리지 않는다.
+  adaptive_icon_background: "#FAF9F5"
+  adaptive_icon_foreground: "assets/icon/app_icon_foreground.png"
+
+flutter_native_splash:
+  # AppColors.warmWhite. Flutter 엔진이 뜨기 전 OS 가 그리는 첫 화면이므로
+  # 8주차 SplashScreen(세션 확인) 과는 다른 화면이다.
+  color: "#FAF9F5"
+  image: assets/icon/app_icon.png
+  android_12:
+    # Android 12+ 는 시스템이 시작 화면을 그린다. image 를 비워 두면 런처
+    # 아이콘(= 위에서 만든 MovieLog 아이콘)이 가운데에 표시된다.
+    color: "#FAF9F5"

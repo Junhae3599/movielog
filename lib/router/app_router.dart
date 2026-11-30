@@ -5,11 +5,13 @@ import 'package:provider/provider.dart';
 
 import '../core/session/session_guard.dart';
 import '../data/models/tmdb_movie_dto.dart';
+import '../data/services/app_info_service.dart';
 import '../data/services/favorite_api_service.dart';
 import '../data/services/member_api_service.dart';
 import '../data/services/rating_api_service.dart';
 import '../data/services/sign_up_service.dart';
 import '../data/services/tmdb_movie_service.dart';
+import '../screens/about/about_screen.dart';
 import '../screens/favorites/favorites_screen.dart';
 import '../screens/home/home_screen.dart';
 import '../screens/login/login_screen.dart';
@@ -22,6 +24,7 @@ import '../screens/profile/edit_profile_screen.dart';
 import '../screens/profile/profile_screen.dart';
 import '../screens/sign_up/sign_up_screen.dart';
 import '../start_screen.dart';
+import '../view_models/about_view_model.dart';
 import '../view_models/auth_view_model.dart';
 import '../view_models/edit_profile_view_model.dart';
 import '../view_models/favorite_detail_view_model.dart';
@@ -226,6 +229,20 @@ GoRouter createRouter(AuthViewModel authViewModel) {
                         ),
                       );
                     },
+                  ),
+                  GoRoute(
+                    // 최종 경로: /my/about (10주차)
+                    path: 'about',
+                    // 다른 자식 화면과 같이 root Navigator 위에 띄워
+                    // 하단 NavigationBar 를 가린다.
+                    parentNavigatorKey: rootNavigatorKey,
+                    // 버전은 이 화면에서만 쓰므로 Provider 를 route 안에 둔다.
+                    // 앱 전역에 올리면 쓰지도 않는 상태가 계속 살아 있다.
+                    builder: (context, state) =>
+                        ChangeNotifierProvider<AboutViewModel>(
+                      create: (context) => AboutViewModel(AppInfoService())..load(),
+                      child: const AboutScreen(),
+                    ),
                   ),
                   GoRoute(
                     // 최종 경로: /my/profile/edit

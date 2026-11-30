@@ -529,14 +529,204 @@ double.infinity → 부모가 허용하는 최대 너비 (넓은 자리: Form �
 입력창 옆에 둘 때는 `MovieLogTextFormField.inputHeight` 를 높이로 넘겨 입력창과
 같은 높이를 씁니다. 오류 문구가 붙어 입력창이 길어져도 버튼은 첫 줄 높이에 머뭅니다.
 
-## 검증 (2026-11-23)
+## 릴리스 빌드 (10주차)
+
+기능을 더하지 않고, "내 컴퓨터에서 실행되던 앱" 을 **다른 기기에 설치되는 파일**로
+바꿉니다. 새로 생긴 것은 앱 정보 화면 하나뿐이고, 나머지는 설정입니다.
+
+### 앱 식별 정보
+
+| 항목 | 값 | 위치 |
+| --- | --- | --- |
+| 앱 표시명 | `MovieLog` | `AndroidManifest.xml` / `ios/Runner/Info.plist` |
+| Android `namespace` | `com.makeus.movielog` | `android/app/build.gradle.kts` |
+| Android `applicationId` | `com.makeus.movielog.app` | `android/app/build.gradle.kts` |
+| iOS Bundle ID | `com.makeus.movielog.app` | `ios/Runner.xcodeproj/project.pbxproj` |
+| 버전 이름 / 빌드 번호 | `1.0.0` / `1` | `pubspec.yaml` 의 `version: 1.0.0+1` |
+
+`namespace` 를 바꿀 때는 `MainActivity.kt` 의 `package` 선언과 폴더 경로까지 **세 곳을
+같이** 옮겨야 합니다. 한 곳만 바꾸면 빌드는 되고 실행할 때 `ClassNotFoundException` 이
+납니다. 남은 곳이 없는지는 아래로 확인합니다. (아무것도 출력되지 않아야 합니다)
+
+```bash
+grep -rn "com.example" android ios | grep -v "/build/"
+```
+
+Dart 의 `package:movielog/...` 는 `pubspec.yaml` 의 `name` 이라 이것과 별개입니다.
+`applicationId` 와 Bundle ID 만 바꿀 때는 import 를 건드릴 필요가 없습니다.
+
+### 앱 아이콘과 네이티브 Splash
+
+`assets/icon/app_icon.png` 한 장에서 Android·iOS 아이콘을 모두 생성합니다.
+원본은 생성에만 쓰므로 `flutter: assets:` 에 등록하지 않습니다. 등록하면 쓰지도 않는
+1024px PNG 두 장이 APK 에 그대로 실립니다.
+
+```bash
+dart run flutter_launcher_icons        # mipmap-*/ic_launcher, AppIcon.appiconset
+dart run flutter_native_splash:create  # launch_background.xml, styles.xml, LaunchScreen.storyboard
+```
+
+두 패키지 모두 **파일을 만들 때만** 쓰는 도구라 `dev_dependencies` 에 있습니다.
+생성된 파일은 직접 고치지 않습니다. 다시 생성하면 덮어쓰입니다.
+
+어댑티브 아이콘(`adaptive_icon_foreground`)의 전경은 로고가 캔버스 가운데 60% 안에
+들어오도록 여백을 둔 투명 PNG 입니다. 런처가 원형으로 잘라도 로고가 잘리지 않습니다.
+
+네이티브 Splash 는 **8주차의 `StartScreen` 과 다른 화면**입니다. 순서는 이렇습니다.
+
+```
+OS 네이티브 Splash → Flutter 엔진 시작 → main() → StartScreen(세션 확인) → /home 또는 /login
+```
+
+- Android 11 이하와 iOS 는 `flutter_native_splash` 의 `color` · `image` 가 적용됩니다.
+- Android 12 이상은 **시스템이** 시작 화면을 그립니다. `android_12:` 섹션의 배경색만
+  쓰고 `image` 를 비워 두었으므로, 가운데에는 런처 아이콘이 그대로 표시됩니다.
+- Android Studio 의 실행 버튼으로는 시작 화면이 보이지 않을 수 있습니다. 기기 홈 화면의
+  앱 아이콘을 눌러 확인합니다.
+
+### 앱 정보 화면 (TMDB 출처 표기)
+
+TMDB FAQ 는 API 를 쓰는 앱이 About/Credits 성격의 자리에 TMDB 사용 사실을 밝히도록
+안내합니다. 마이페이지 AppBar 의 `ⓘ` → `/my/about` 입니다.
+
+```
+lib/data/services/app_info_service.dart   설치된 패키지에서 버전 읽기
+lib/view_models/about_view_model.dart     버전 문구 상태 (SafeNotify)
+lib/screens/about/about_screen.dart       앱 정보 화면
+assets/logos/tmdb_logo.svg                TMDB 공식 로고 (blue_short)
+```
+
+화면에 `1.0.0` 을 직접 적지 않고 `package_info_plus` 로 **빌드에 새겨진 값**을 읽습니다.
+`pubspec.yaml` 의 `version` 을 올린 뒤 화면 문구 고치는 것을 깜빡해도 어긋나지 않습니다.
+대신 Hot Reload 로는 바뀌지 않고 다시 빌드해야 반영됩니다.
+
+출처 문구는 TMDB 가 정한 문장을 그대로 씁니다. 번역하거나 고쳐 쓰지 않습니다.
+
+> This product uses the TMDB API but is not endorsed or certified by TMDB.
+
+로고는 TMDB 가 배포하는 공식 SVG 를 색·비율·방향을 바꾸지 않고 씁니다. 다만 원본은
+`<style>` 의 CSS class 로 gradient 를 걸고 있어 `flutter_svg` 가 제대로 그리지 못하므로,
+같은 gradient 를 같은 path 의 `fill` 속성으로 옮겨 적었습니다. 보이는 결과는 같습니다.
+TMDB 로고가 MovieLog 로고(84)보다 커 보이지 않도록 폭을 120 으로 제한합니다.
+
+### Android 릴리스 서명
+
+서명은 "이 앱을 만든 사람이 나" 라는 도장입니다. 같은 앱의 다음 버전은 **같은 키**로
+서명해야 업데이트로 설치되므로, 키를 잃어버리면 되돌릴 방법이 없습니다.
+
+```bash
+# 1) upload keystore 를 저장소 밖에 만듭니다. 비밀번호는 프롬프트에 직접 입력합니다.
+keytool -genkey -v -keystore "$HOME/movielog-upload.jks" \
+  -keyalg RSA -keysize 2048 -validity 10000 -alias upload
+
+# 2) android/key.properties 를 만듭니다. (이 파일은 .gitignore 에 있습니다)
+cat > android/key.properties <<'EOF'
+storePassword=<keystore 비밀번호>
+keyPassword=<key 비밀번호>
+keyAlias=upload
+storeFile=/Users/<사용자이름>/movielog-upload.jks
+EOF
+
+# 3) Git 에서 제외되는지 확인합니다.
+git check-ignore -v android/key.properties
+```
+
+`android/app/build.gradle.kts` 는 `key.properties` 가 **있을 때만** release 서명 설정을
+만듭니다. 없으면 debug 키로 서명해 `flutter run --release` 는 되게 두되, 제출용 APK 는
+반드시 `key.properties` 를 만든 뒤에 빌드합니다. 어느 키로 서명됐는지는 인증서 이름이
+아니라 **SHA-256 지문**으로 확인합니다.
+
+```bash
+# APK 쪽 지문
+apksigner verify --verbose --print-certs build/app/outputs/flutter-apk/app-release.apk
+# keystore 쪽 지문 — 위 값과 같아야 합니다
+keytool -list -v -keystore "$HOME/movielog-upload.jks" -alias upload
+```
+
+`apksigner` 는 Android SDK 의 `build-tools/<버전>/`, `adb` 는 `platform-tools/` 에
+있습니다. 찾지 못하면 전체 경로로 실행합니다.
+
+### 빌드와 설치
+
+```bash
+flutter clean && flutter pub get
+flutter analyze
+flutter test
+
+flutter build apk --release          # build/app/outputs/flutter-apk/app-release.apk
+flutter build appbundle --release    # build/app/outputs/bundle/release/app-release.aab (Play 업로드용)
+
+flutter devices
+adb install -r build/app/outputs/flutter-apk/app-release.apk
+```
+
+기기에 다른 키로 서명된 같은 앱이 있으면 설치가 `INSTALL_FAILED_UPDATE_INCOMPATIBLE`
+로 실패합니다. `adb uninstall com.makeus.movielog.app` 로 지우고 다시 설치합니다.
+
+### release 에서만 깨지는 것들
+
+debug 에서 되던 것이 release 에서 실패하는 대표 원인입니다.
+
+- **`INTERNET` 권한** — Flutter 기본 프로젝트는 debug/profile 용 Manifest 에만 이 권한을
+  넣어 둡니다. `android/app/src/main/AndroidManifest.xml` 에 직접 적지 않으면 release
+  에서만 `Failed host lookup` 으로 모든 API 요청이 실패합니다.
+- **`.env` asset 등록** — `pubspec.yaml` 의 `assets:` 에 `.env` 가 없으면 Token 이 빈 값이
+  되어 TMDB 요청이 401 로 떨어집니다. APK 안에 실제로 들어갔는지는 이렇게 확인합니다.
+
+  ```bash
+  unzip -p build/app/outputs/flutter-apk/app-release.apk assets/flutter_assets/.env
+  ```
+
+  **이 명령이 그대로 통한다는 것이 핵심입니다.** `.env` 는 Token 이 저장소에 올라가는
+  것을 막을 뿐, 앱을 받은 사람에게 숨겨 주지 않습니다. TMDB Read Access Token 은 읽기
+  전용이라 학습용으로 앱에 포함했지만, 쓰기 권한·결제 키는 이렇게 다루면 안 됩니다.
+- **파일명 대소문자** — macOS 에서는 넘어가도 Android 기기에서는 다른 파일입니다.
+- **`kDebugMode` · `assert`** — release 에서는 실행되지 않습니다.
+
+### 릴리스 Smoke Test
+
+release 빌드가 만들어진 것과 앱이 동작하는 것은 다른 이야기입니다. 설치한 release 앱
+에서 아래를 순서대로 확인하고 `성공 / 실패 / 미검증` 으로 적습니다. 확인하지 않은 것을
+성공으로 적지 않습니다.
+
+```
+1. 앱 시작 (네이티브 Splash → StartScreen 구분)
+2. 로그인
+3. 홈의 인기 영화
+4. 영화 목록 / 검색 / 페이지네이션
+5. 영화 상세
+6. 즐겨찾기 등록·해제
+7. 마이페이지 → 내 즐겨찾기 / 내가 등록한 평점
+8. 앱 정보(ⓘ) 의 TMDB 출처
+9. 로그아웃
+10. 로그아웃 뒤 보호 화면 접근 차단
+```
+
+### iOS (Challenge, 계정 없이 가능한 범위)
+
+```bash
+flutter build ios --release --no-codesign   # 컴파일만 확인. 기기 설치는 되지 않습니다.
+open -a Simulator && flutter run -d <simulator_id>   # 시뮬레이터는 release 를 지원하지 않습니다(debug)
+```
+
+Archive·IPA 내보내기와 TestFlight 업로드는 유료 Apple Developer Program 이 필요하므로
+범위 밖입니다. `미검증` 으로 기록합니다.
+
+## 검증 (2026-11-30)
 
 ```
 flutter analyze              → No issues found!
-flutter test                 → All tests passed! (275개, live 2건 skip)
+flutter test                 → All tests passed! (281개, live 2건 skip)
+flutter build apk --release  → build/app/outputs/flutter-apk/app-release.apk (57.6MB)
 flutter test test/movie_log_live_test.dart --tags live --run-skipped
                              → All tests passed! (30개, 실제 MovieLog v8 가입·인증·평점·즐겨찾기)
 ```
+
+10주차에 새로 추가한 테스트 파일은 하나입니다.
+
+| 파일 | 고정하는 규칙 |
+| --- | --- |
+| `about_screen_test.dart` | 버전은 화면 상수가 아니라 읽어 온 값이다 / 버전을 못 읽어도 TMDB 출처 표기는 남는다 / dispose 뒤 응답은 알림을 보내지 않는다 |
 
 9주차에 새로 추가한 테스트 파일은 셋입니다.
 
