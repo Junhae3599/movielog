@@ -35,6 +35,14 @@ abstract final class AppTextStyles {
     height: 1.5,
   );
 
+  /// 본문 아래에 붙는 보조 문구. (버전, 출처 URL 등)
+  static const bodySmall = TextStyle(
+    fontSize: 13,
+    fontWeight: FontWeight.w400,
+    color: AppColors.gray,
+    height: 1.5,
+  );
+
   /// 통계 카드의 수치.
   static const statValue = TextStyle(
     fontSize: 24,
